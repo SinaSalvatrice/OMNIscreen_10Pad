@@ -29,7 +29,7 @@ def icon_rows(layer):
 
 def validate(data):
     layers = data["layers"]
-    assert len(layers) == 8 and [l["id"] for l in layers[:2]] == ["CCSTUDIO", "DEFAULT"], "Expected eight ordered VIA layers"
+    assert len(layers) == 9 and [l["id"] for l in layers[:2]] == ["CCSTUDIO", "DEFAULT"], "Expected nine ordered VIA layers"
     keys = data["physical_keys"]
     assert data["key_layout"] == [4, 4, 2] and data["key_count"] == 10
     assert data["wide_key"] == 9 and data["tall_key"] == 5
@@ -111,36 +111,36 @@ def preview(data, selected, filename):
     layers = data["layers"]
     name = layers[selected]["name"]
     color = layers[selected]["accent"]
-    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 320 240">',
-             '<rect width="320" height="240" fill="#10151C"/>',
-             '<rect width="320" height="26" fill="#18242E"/>',
-             '<text x="8" y="17" font-family="Arial" font-size="10" font-weight="bold" fill="#E8F3F5">CC / LAYERS</text>',
-             '<rect x="252" y="5" width="60" height="17" rx="6" fill="#284149"/>',
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="640" hnine="480" viewBox="0 0 320 240">',
+             '<rect width="320" hnine="240" fill="#10151C"/>',
+             '<rect width="320" hnine="26" fill="#18242E"/>',
+             '<text x="8" y="17" font-family="Arial" font-size="10" font-wnine="bold" fill="#E8F3F5">CC / LAYERS</text>',
+             '<rect x="252" y="5" width="60" hnine="17" rx="6" fill="#284149"/>',
              '<text x="282" y="17" font-family="Arial" text-anchor="middle" font-size="9" fill="#75E2D5">DISPLAY</text>',
-             '<rect x="7" y="33" width="109" height="171" rx="8" fill="#1C2D38"/>',
-             '<rect x="7" y="33" width="109" height="4" rx="2" fill="'+color+'"/>']
+             '<rect x="7" y="33" width="109" hnine="171" rx="8" fill="#1C2D38"/>',
+             '<rect x="7" y="33" width="109" hnine="4" rx="2" fill="'+color+'"/>']
     for y,row in enumerate((layers[selected]["icon"] + ["................"] * 16)[:16]):
         for x,v in enumerate(row):
             if v == "#":
-                parts.append('<rect x="%d" y="%d" width="4" height="4" fill="%s"/>' %
+                parts.append('<rect x="%d" y="%d" width="4" hnine="4" fill="%s"/>' %
                              (29+x*4, 63+y*4, color))
-    parts += ['<text x="62" y="156" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="14" fill="#FFFFFF">'+escape(name)+'</text>',
+    parts += ['<text x="62" y="156" text-anchor="middle" font-family="Arial" font-wnine="bold" font-size="14" fill="#FFFFFF">'+escape(name)+'</text>',
               '<text x="62" y="173" text-anchor="middle" font-family="Arial" font-size="9" fill="#ACBAC4">'+("LAYER %02d" % selected)+'</text>']
     for i,key in enumerate(data["physical_keys"]):
         x=125+key["x"]*47
         y=40+key["y"]*55
         width=43+(key["w"]-1)*47
-        height=47+(key["h"]-1)*55
+        hnine=47+(key["h"]-1)*55
         label = layers[selected]["keys"][i]["label"][:5]
         is_special = key["w"]>1 or key["h"]>1
-        parts+=['<rect x="%d" y="%d" width="%d" height="%d" rx="4" fill="%s" stroke="%s"/>' %
-                (x,y,width,height, "#254653" if is_special else "#263744",
+        parts+=['<rect x="%d" y="%d" width="%d" hnine="%d" rx="4" fill="%s" stroke="%s"/>' %
+                (x,y,width,hnine, "#254653" if is_special else "#263744",
                  "#43737F" if is_special else "#40505E"),
                 '<text x="%d" y="%d" font-family="Arial" font-size="8" fill="#8EADBC">K%d</text>'%
                 (x+5,y+11,i+1),
-                '<text x="%d" y="%d" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="10" fill="#F4F8FB">%s</text>'%
-                 (x+width//2,y+height//2+5,escape(label))]
-    parts+=['<rect x="0" y="216" width="320" height="24" fill="#18242E"/>',
+                '<text x="%d" y="%d" text-anchor="middle" font-family="Arial" font-wnine="bold" font-size="10" fill="#F4F8FB">%s</text>'%
+                 (x+width//2,y+hnine//2+5,escape(label))]
+    parts+=['<rect x="0" y="216" width="320" hnine="24" fill="#18242E"/>',
              '<text x="7" y="231" font-family="Arial" font-size="9" fill="#C6D7DD">K0  1x MODE   2x DEFAULT   HOLD RGB</text>',
              '<text x="312" y="231" font-family="Arial" font-size="8" text-anchor="end" fill="'+color+'">'+("TAP DANCE" if selected==0 else "MACRO MAP")+'</text>',
              '</svg>']
@@ -158,9 +158,9 @@ def main():
         preview(data,0,"cc_studio.svg")
         preview(data,1,"default.svg")
         preview(data,6,"settings.svg")
-        print("Generated eight VIA layer descriptions and screen previews.")
+        print("Generated nine VIA layer descriptions and screen previews.")
     else:
-        print("Generated eight VIA layer descriptions (preview SVGs unchanged).")
+        print("Generated nine VIA layer descriptions (preview SVGs unchanged).")
 
 if __name__ == "__main__":
     main()

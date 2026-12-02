@@ -1,11 +1,17 @@
 // QMK Tap Dance + dedicated K0 + dual-mode EC11 controls.
 #pragma once
+#include "host.h"
+#include "usb_device_state.h"
+
+static void cc_release_host_inputs(void);
 #include "cc_editor_actions.h"
 #include "cc_detect.h"
 #include "cc_editor_protocol.h"
 #include "cc_via_rgb.h"
 #include "cc_editor_visuals.h"
 #include "cc_omni_keymap.h"
+#include "cc_msc_shortcut.h"
+#include "cc_usb_msc.h"
 
 static void cc_clear_eeprom(void) {
     eeprom_update_dword((uint32_t *)(uintptr_t)omp_slot_address(0), 0);
@@ -52,8 +58,7 @@ static void cc_menu_back(void) {
 }
 static void cc_switch_source(bool use_app, uint8_t target_layer) {
     if (use_app && !cc_visual_profile_available) return;
-    omp_release_all();
-    clear_keyboard();
+    cc_release_host_inputs();
     cc_use_app_profile = use_app;
     omp_enabled = use_app && cc_visual_profile_available;
     cc_ui_config_save();
@@ -140,16 +145,17 @@ static bool omp_device_action(uint16_t code, bool pressed) {
     // inject alternate screens over the physical-key navigation.
     switch (code) {
         case OMP_ACTION_MATRIX:
+            cc_release_host_inputs();
             cc_matrix_test_toggle();
             break;
         case OMP_ACTION_LAYERS:
         case OMP_ACTION_NAVIGATION:
-            if (omp_enabled) omp_release_all();
+            cc_release_host_inputs();
             cc_open_layer_list();
             break;
         case OMP_ACTION_SETTINGS:
         case OMP_ACTION_MENU:
-            if (omp_enabled) omp_release_all();
+            cc_release_host_inputs();
             cc_internal_mode = 1;
             cc_internal_selected = 0;
             cc_internal_confirm = 255;
@@ -214,9 +220,12 @@ static void cc_encoder_press_action(void) {
     }
 }
 
+#include "cc_fixed_gestures.h"
+
 // Immediate fixed modifiers: physical K5=Shift, K9=Ctrl, K10=Alt.
 // K9's double-tap is recognized on two clean short Ctrl presses without
 // delaying Ctrl in combinations such as Ctrl+C or Ctrl+Shift+Z.
+static uint16_t cc_fixed_base_down[ARRAY_SIZE(cc_light_keys)];
 static bool cc_k9_down = false;
 static bool cc_k9_chord = false;
 static bool cc_k9_armed = false;
@@ -224,34 +233,27 @@ static bool cc_k9_second = false;
 static uint16_t cc_k9_pressed_at = 0;
 static uint16_t cc_k9_released_at = 0;
 
-static bool cc_handle_fixed_modifier(uint8_t row, uint8_t col, bool pressed) {
-    if (row == 1 && col == 0) {
-        if (cc_active == CC_MACRO_LAYER || cc_active == CC_RGB_LAYER) return false;
-        omp_mod_update(MOD_BIT(KC_LSFT), pressed);
+static bool cc_handle_fixed_modifier(uint8_t slot, bool pressed) {
+    uint16_t code = pressed ? omp_fixed_base_code(cc_active, cc_light_keys[slot]) :
+                              cc_fixed_base_down[slot];
+    if (code == KC_NO) return false;
+    if (pressed && cc_fixed_base_down[slot]) return true;
+    cc_fixed_base_down[slot] = pressed ? code : KC_NO;
+    if (code == KC_SPC) {
+        if (pressed) register_code(KC_SPC);
+        else unregister_code(KC_SPC);
         return true;
     }
-    if (row == 2 && col == 3) {
-        if (cc_active == CC_TEXT_LAYER || cc_active == CC_MACRO_LAYER || cc_active == CC_RGB_LAYER)
-            return false;
-        omp_mod_update(MOD_BIT(KC_LALT), pressed);
-        return true;
-    }
-    if (row != 2 || col != 1) return false;
-    if (cc_active == CC_TEXT_LAYER) {
-        if (pressed) register_code(KC_SPC); else unregister_code(KC_SPC);
-        return true;
-    }
-    if (cc_active == 4 || cc_active == CC_MACRO_LAYER || cc_active == CC_RGB_LAYER)
-        return false;
+    omp_mod_update(omp_mod_mask(code), pressed);
+    if (code != KC_LCTL) return true;
+
     if (pressed) {
         cc_k9_second = cc_k9_armed && timer_elapsed(cc_k9_released_at) <= CC_K9_DOUBLE_TAP_MS;
         cc_k9_armed = false;
         cc_k9_chord = false;
         cc_k9_down = true;
         cc_k9_pressed_at = timer_read();
-        omp_mod_update(MOD_BIT(KC_LCTL), true);
     } else {
-        omp_mod_update(MOD_BIT(KC_LCTL), false);
         cc_k9_down = false;
         const bool clean = !cc_k9_chord && timer_elapsed(cc_k9_pressed_at) <= CC_K9_DOUBLE_TAP_MS;
         if (clean && cc_k9_second) {
@@ -284,6 +286,7 @@ void keyboard_post_init_user(void) {
     cc_home_view = false; // Active layer map at every startup.
     cc_screen_selection = CC_SCREEN_DETAILS;
     lcd_init(); // Known-good GPIO bootstrap then QMK HW SPI.
+    cc_sd_start_worker();
     cc_display_backlight_init();
     cc_adxl_init(); // No I2C pin ownership unless enabled after matrix relocation.
     cc_dirty = true;
@@ -312,6 +315,7 @@ static void cc_k0_update(bool changed) {
             cc_k0_released = timer_read();
             if (cc_k0_tap_count >= 3) {
                 cc_k0_tap_count = 0;
+                cc_release_host_inputs();
                 cc_matrix_test_toggle();
             }
         }
@@ -320,7 +324,7 @@ static void cc_k0_update(bool changed) {
         timer_elapsed(cc_k0_pressed) >= CC_K0_HOLD_MS) {
         cc_k0_held = true;
         cc_k0_tap_count = 0;
-        if (omp_enabled) omp_release_all();
+        cc_release_host_inputs();
         if (cc_matrix_test_view) cc_matrix_test_exit();
         // K0 long-press opens the protected firmware system settings.
         // Do not change the active typing layer.
@@ -352,6 +356,7 @@ static void cc_encoder_button_action(void) {
     } else if (cc_encoder_pressed_in_layer) {
         cc_encoder_pressed_in_layer = false;
         if (timer_elapsed(cc_encoder_pressed_at) >= 620u) {
+            cc_release_host_inputs();
             cc_open_layer_list();
         } else {
             cc_encoder_press_action();
@@ -395,7 +400,6 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     if (cc_k9_down && record->event.pressed && !(row == 2 && col == 1)) {
         cc_k9_chord = true;
     }
-    if (cc_handle_fixed_modifier(row, col, record->event.pressed)) return false;
     if (record->event.pressed) {
         for (uint8_t i = 0; i < CC_KEY_COUNT; ++i) {
             if (cc_matrix_row[i] == row && cc_matrix_col[i] == col) {
@@ -423,7 +427,6 @@ layer_state_t layer_state_set_user(layer_state_t state) {
 }
 
 enum { CC_LIGHT_K5 = 1u, CC_LIGHT_K9 = 2u, CC_LIGHT_K10 = 4u };
-static const uint8_t cc_light_keys[] = {4, 8, 9};
 static uint8_t cc_light_pending, cc_light_suppressed;
 static bool cc_light_push_active, cc_light_turn_release;
 
@@ -434,6 +437,7 @@ static bool cc_light_action(bool push, bool clockwise) {
         if (matrix_get_row(cc_matrix_row[key]) & (1u << cc_matrix_col[key])) keys |= 1u << i;
     }
     if (!(keys & CC_LIGHT_K9) || !(keys & (CC_LIGHT_K5 | CC_LIGHT_K10))) return false;
+    cc_fixed_cancel_except(UINT8_MAX);
     cc_light_suppressed |= cc_light_pending & keys;
     cc_light_pending &= ~keys;
     cc_k9_chord = true;
@@ -464,11 +468,133 @@ static bool cc_light_encoder_push(void) {
     return cc_light_push_active;
 }
 
+// Reset both OmniPad's reference counts and QMK's reports on USB transitions.
+#define CC_USB_SETTLE_MS 180u
+static bool cc_usb_input_ready;
+static uint32_t cc_usb_configured_at;
+static matrix_row_t cc_usb_ignored[MATRIX_ROWS];
+static bool cc_usb_ignore_k0, cc_usb_ignore_push;
+static bool cc_panic_latched, cc_panic_feedback;
+static uint32_t cc_panic_at;
+
+static void cc_release_host_inputs(void) {
+    omp_release_all();
+    memset(omp_held_refs, 0, sizeof(omp_held_refs));
+    memset(cc_fixed_base_down, 0, sizeof(cc_fixed_base_down));
+    memset(cc_td, 0, sizeof(cc_td));
+    cc_k9_down = cc_k9_armed = cc_k9_second = false;
+    cc_nav_alt_down = cc_enc_down = cc_enc_moved = false;
+    cc_encoder_pressed_in_layer = false;
+    cc_light_suppressed |= cc_light_pending;
+    cc_light_pending = 0;
+#ifndef NO_ACTION_ONESHOT
+    clear_oneshot_mods();
+    clear_oneshot_locked_mods();
+#endif
+    clear_keyboard();
+    if (usb_device_state_get_configure_state() == USB_DEVICE_STATE_CONFIGURED) {
+        report_keyboard_t neutral = {0};
+        host_keyboard_send(&neutral);
+#ifdef NKRO_ENABLE
+        if (host_can_send_nkro()) {
+            report_nkro_t neutral_nkro = {0};
+            host_nkro_send(&neutral_nkro);
+        }
+#endif
+    }
+}
+
+// Physical K5 + K9 + K10: independent of layer, profile and gesture bindings.
+static bool cc_panic_tick(void) {
+    bool all = true, any = false;
+    for (uint8_t i = 0; i < ARRAY_SIZE(cc_light_keys); ++i) {
+        const uint8_t key = cc_light_keys[i];
+        const bool down = matrix_is_on(cc_matrix_row[key], cc_matrix_col[key]);
+        all &= down;
+        any |= down;
+    }
+    if (!cc_panic_latched && all) {
+        cc_panic_latched = true;
+        cc_panic_feedback = true;
+        cc_release_host_inputs();
+        memset(cc_fixed, 0, sizeof(cc_fixed));
+        cc_light_suppressed = 0;
+        cc_light_push_active = cc_light_turn_release = false;
+        cc_msc_requested = cc_msc_k10_reserved = cc_msc_combo = false;
+        cc_k0_tap_count = 0;
+        cc_macro_recording = false;
+        cc_macro_playing = false;
+        cc_slider_valid = false;
+        cc_last_key = 255;
+        for (uint8_t row = 0; row < MATRIX_ROWS; ++row)
+            cc_usb_ignored[row] = matrix_get_row(row);
+        cc_msc_screen("TASTEN GELOEST", "ALLE TASTEN FREIGEGEBEN", "K5 + K9 + K10 LOSLASSEN");
+        cc_panic_at = timer_read32();
+        cc_dirty = true;
+    }
+    if (!cc_panic_latched) return false;
+    if (!any) {
+        cc_panic_latched = false;
+        cc_usb_ignore_k0 = !cc_k0.stable || !gpio_read_pin(K0_SW);
+        cc_usb_ignore_push = !cc_encoder_button.stable || !gpio_read_pin(ENCODER_SW);
+        cc_k0_held = cc_usb_ignore_k0;
+        cc_slider_valid = false;
+        cc_panic_at = timer_read32();
+    }
+    return true;
+}
+
+void notify_usb_device_state_change_user(struct usb_device_state state) {
+    static usb_configure_state_t previous;
+    if (state.configure_state == previous) return;
+    previous = state.configure_state;
+    cc_usb_input_ready = false;
+    cc_panic_latched = cc_panic_feedback = false;
+    cc_usb_configured_at = timer_read32();
+}
+
+static bool cc_usb_input_tick(void) {
+    if (cc_usb_input_ready) return true;
+    if (usb_device_state_get_configure_state() != USB_DEVICE_STATE_CONFIGURED ||
+        timer_elapsed32(cc_usb_configured_at) < CC_USB_SETTLE_MS) return false;
+    cc_release_host_inputs();
+    memset(cc_fixed, 0, sizeof(cc_fixed));
+    cc_light_suppressed = 0;
+    cc_light_push_active = cc_light_turn_release = false;
+    cc_msc_requested = cc_msc_k10_reserved = cc_msc_combo = false;
+    for (uint8_t row = 0; row < MATRIX_ROWS; ++row) cc_usb_ignored[row] = matrix_get_row(row);
+    cc_usb_ignore_k0 = !cc_k0.stable || !gpio_read_pin(K0_SW);
+    cc_usb_ignore_push = !cc_encoder_button.stable || !gpio_read_pin(ENCODER_SW);
+    cc_k0_tap_count = 0;
+    cc_k0_held = cc_usb_ignore_k0;
+    cc_slider_valid = false;
+    cc_usb_input_ready = true;
+    return true;
+}
+
 void matrix_scan_user(void) {
     static bool combo_latched;
-    const bool k0_changed = cc_button_update(&cc_k0, K0_SW);
-    const bool encoder_changed = cc_button_update(&cc_encoder_button, ENCODER_SW);
+    bool k0_changed = cc_button_update(&cc_k0, K0_SW);
+    bool encoder_changed = cc_button_update(&cc_encoder_button, ENCODER_SW);
+    if (!cc_usb_input_tick()) return;
+    if (cc_panic_tick()) { combo_latched = false; return; }
+    if (cc_usb_ignore_k0 || cc_usb_ignore_push) {
+        if (cc_k0.stable && gpio_read_pin(K0_SW)) {
+            if (cc_usb_ignore_k0) k0_changed = false;
+            cc_usb_ignore_k0 = false;
+        }
+        if (cc_encoder_button.stable && gpio_read_pin(ENCODER_SW)) {
+            if (cc_usb_ignore_push) encoder_changed = false;
+            cc_usb_ignore_push = false;
+        }
+        if (cc_usb_ignore_k0 || cc_usb_ignore_push) return;
+    }
+    const matrix_row_t k10_mask = (matrix_row_t)1u << cc_matrix_col[9];
+    if (!(cc_usb_ignored[cc_matrix_row[9]] & k10_mask) &&
+        cc_msc_shortcut(!cc_k0.stable, !cc_encoder_button.stable)) return;
     const bool lighting_push = encoder_changed && cc_light_encoder_push();
+    if ((k0_changed && !cc_k0.stable) || (encoder_changed && !cc_encoder_button.stable))
+        cc_fixed_cancel_except(UINT8_MAX);
     if (k0_changed) {
         cc_tester_record(CC_SIGNAL_K0, 0, !cc_k0.stable);
         if (!cc_k0.stable) {
@@ -490,13 +616,7 @@ void matrix_scan_user(void) {
     if (!cc_k0.stable && !cc_encoder_button.stable && !cc_light_push_active) {
         if (!combo_latched) {
             combo_latched = true;
-            if (omp_enabled) omp_release_all();
-            cc_enc_down = cc_enc_moved = false;
-            if (cc_nav_alt_down) {
-                unregister_code(KC_LALT);
-                cc_nav_alt_down = false;
-            }
-            for (uint8_t i = 0; i < CC_KEY_COUNT; ++i) cc_td[i].pending = false;
+            cc_release_host_inputs();
             cc_k0_tap_count = 0; cc_k0_held = true;
             cc_internal_mode = 1;
             cc_internal_selected = 0;
@@ -533,6 +653,7 @@ void matrix_scan_user(void) {
 }
 
 static bool cc_encoder_rotate(bool clockwise) {
+    cc_fixed_cancel_except(UINT8_MAX);
     cc_light_turn_release = cc_k0.stable && cc_light_action(false, clockwise);
     if (cc_light_turn_release) return false;
     if (cc_matrix_test_view) {
@@ -591,9 +712,21 @@ static bool cc_matrix_key_event(uint8_t row, uint8_t col, bool pressed) {
         cc_last_key = pressed ? i : 255;
         if (!cc_home_view) cc_dirty = true;
         if (cc_special_key(i, pressed)) return false;
-        // Fixed K5/K9/K10 have priority over profile and fallback
-        // gestures. K9 is physically wired at row 2, column 1.
-        if (cc_handle_fixed_modifier(row, col, pressed)) return false;
+        if (pressed && !cc_on_menu_screen()) {
+            const omp_key_t *binding = cc_fixed_binding(i);
+            if (binding) {
+                if (i == 8) cc_k9_armed = false;
+                for (uint8_t slot = 0; slot < ARRAY_SIZE(cc_light_keys); ++slot) {
+                    if (cc_light_keys[slot] != i) continue;
+                    cc_fixed_press(slot, binding);
+                    return false;
+                }
+            }
+        }
+        // Pending light-chord keys can replay a press and its release here.
+        for (uint8_t slot = 0; slot < ARRAY_SIZE(cc_light_keys); ++slot) {
+            if (cc_light_keys[slot] == i && cc_handle_fixed_modifier(slot, pressed)) return false;
+        }
         if (omp_enabled) {
             // Exactly one gesture engine can own an event. The former
             // ordering sent K1-K8 through cc_td_event and silently
@@ -619,15 +752,18 @@ static bool cc_matrix_key_event(uint8_t row, uint8_t col, bool pressed) {
 static bool cc_light_immediate_modifier(uint8_t key) {
     if (cc_on_menu_screen() || cc_active == CC_MACRO_LAYER || cc_active == CC_RGB_LAYER)
         return false;
+    if (cc_fixed_binding(key)) return true;
     if (key == 4) return true; // K5 keeps its normal, immediate Shift behavior.
     if (key == 8) return cc_active != CC_TEXT_LAYER && cc_active != 4;
     return cc_active != CC_TEXT_LAYER && (cc_active != 4 || omp_enabled);
 }
 
 static bool cc_route_matrix_key(uint8_t row, uint8_t col, bool pressed) {
+    if (cc_msc_reserve_matrix_key(row, col, pressed)) return false;
     for (uint8_t i = 0; i < CC_KEY_COUNT; ++i) {
         if (cc_matrix_row[i] == row && cc_matrix_col[i] == col && pressed) {
             cc_live_presses |= 1u << i;
+            cc_fixed_cancel_except(i);
             break;
         }
     }
@@ -635,6 +771,16 @@ static bool cc_route_matrix_key(uint8_t row, uint8_t col, bool pressed) {
         const uint8_t key = cc_light_keys[i];
         if (cc_matrix_row[key] != row || cc_matrix_col[key] != col) continue;
         const uint8_t mask = 1u << i;
+        if (!pressed && cc_fixed_release(i)) {
+            cc_last_key = 255;
+            cc_dirty = true;
+            return false;
+        }
+        if (!pressed && cc_handle_fixed_modifier(i, false)) {
+            cc_last_key = 255;
+            cc_dirty = true;
+            return false;
+        }
         if (!pressed && (cc_light_suppressed & mask)) {
             cc_light_suppressed &= ~mask;
             return false;
@@ -671,10 +817,23 @@ static bool cc_route_matrix_key(uint8_t row, uint8_t col, bool pressed) {
 // Encoder-map events must reach the protected controls before any host actions.
 bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
     (void)keycode;
-    if (IS_KEYEVENT(record->event))
-        return cc_route_matrix_key(record->event.key.row, record->event.key.col,
-                                   record->event.pressed);
+    if (!cc_usb_input_ready && (IS_KEYEVENT(record->event) || IS_ENCODEREVENT(record->event))) return false;
+    if (IS_KEYEVENT(record->event)) {
+        uint8_t row = record->event.key.row, col = record->event.key.col;
+        matrix_row_t mask = (matrix_row_t)1u << col;
+        if (cc_panic_latched) {
+            if (record->event.pressed) cc_usb_ignored[row] |= mask;
+            else cc_usb_ignored[row] &= ~mask;
+            return false;
+        }
+        if (cc_usb_ignored[row] & mask) {
+            if (!record->event.pressed) cc_usb_ignored[row] &= ~mask;
+            return false;
+        }
+        return cc_route_matrix_key(row, col, record->event.pressed);
+    }
     if (!IS_ENCODEREVENT(record->event)) return true;
+    if (cc_panic_latched) return false;
     if (!record->event.pressed) {
         if (cc_light_turn_release) {
             cc_light_turn_release = false;
@@ -696,7 +855,7 @@ static void cc_zoom_slider_update(int16_t sample) {
     if (sample < 0) return;
     if (cc_zoom_layer != cc_active) { cc_zoom_layer = cc_active; cc_zoom_reference = -1; }
     if (cc_zoom_reference < 0) { cc_zoom_reference = sample; return; }
-    // 64 ADC units plus upstream ~1% noise filter; cap burst at 3 steps.
+    // 64 ADC units plus upstream 2.5% noise filter; cap burst at 3 steps.
     for (uint8_t steps = 0; steps < 3; ++steps) {
         const int16_t delta = sample - cc_zoom_reference;
         if (delta < 64 && delta > -64) break;
@@ -721,6 +880,16 @@ static void cc_zoom_slider_update(int16_t sample) {
 }
 
 void housekeeping_task_user(void) {
+    if (!cc_usb_input_ready || cc_panic_latched) return;
+    if (cc_panic_feedback && timer_elapsed32(cc_panic_at) >= 1200u) {
+        cc_panic_feedback = false;
+        cc_display_backlight_apply(cc_backlight_awake);
+        cc_dirty = true;
+    }
+    if (cc_msc_requested) {
+        cc_msc_requested = false;
+        cc_msc_run();
+    }
     static uint8_t previous_layer = UINT8_MAX;
     if (previous_layer != cc_active) {
         if (previous_layer != UINT8_MAX) cc_next_trigger(CC_NEXT_LAYER);
@@ -776,29 +945,51 @@ void housekeeping_task_user(void) {
     }
     master_was_on = cc_rgb_master_enabled;
 #endif
+    cc_fixed_tick();
     omp_actions_tick();
     if (cc_matrix_test_view && omp_enabled && omp_down_mask) omp_release_all();
     if (timer_elapsed(cc_slider_last_sample) >= 35) {
+        static uint16_t samples[3];
+        static uint8_t sample_count = 0, sample_index = 0;
+        static uint8_t slider_layer = UINT8_MAX;
         cc_slider_last_sample = timer_read();
         const int16_t sample = analogReadPin(SLIDER_ADC_PIN);
         if (sample >= 0) {
-            uint16_t previous_pct = cc_slider_pct;
-            cc_slider_raw = cc_slider_valid ? omp_slider_filter_adc(sample, cc_slider_raw) : (uint16_t)sample;
-            const uint16_t value = omp_slider_value(cc_slider_raw);
-            cc_slider_pct = ((uint32_t)value * 100u + 511u) / 1023u;
-            if (cc_slider_valid && cc_slider_pct != previous_pct) {
-                cc_next_trigger(CC_NEXT_SLIDER);
-                omp_react(OMP_ZONE_SLIDER);
+            samples[sample_index] = (uint16_t)sample;
+            sample_index = (sample_index + 1u) % 3u;
+            if (sample_count < 3u) ++sample_count;
+            if (sample_count == 3u) {
+                const uint16_t median = omp_slider_median(samples[0], samples[1], samples[2]);
+                const uint16_t previous_raw = cc_slider_raw;
+                const uint16_t previous_pct = cc_slider_pct;
+                const bool same_layer = slider_layer == cc_active;
+                const bool was_valid = cc_slider_valid;
+                cc_slider_raw = was_valid && same_layer ? omp_slider_filter_adc(median, previous_raw) :
+                               omp_slider_filter_adc(median, median);
+                const uint16_t value = omp_slider_value(cc_slider_raw);
+                cc_slider_pct = ((uint32_t)value * 100u + 511u) / 1023u;
+                if (was_valid && same_layer && cc_slider_raw != previous_raw && cc_slider_pct != previous_pct) {
+                    cc_next_trigger(CC_NEXT_SLIDER);
+                    omp_react(OMP_ZONE_SLIDER);
+                }
+                cc_slider_valid = true;
+                slider_layer = cc_active;
+                if (cc_matrix_test_view || cc_custom_screen_selected()) {
+                    if (cc_slider_pct != previous_pct) cc_dirty = true;
+                }
+                if (!cc_matrix_test_view && !cc_menu_view) {
+                    if (!was_valid || !same_layer) {
+                        omp_slider_reference = value;
+                        cc_zoom_reference = value;
+                        cc_zoom_layer = cc_active;
+                    } else if (omp_enabled) omp_slider_update(value);
+                    else cc_zoom_slider_update(value);
+                }
             }
-            cc_slider_valid = true;
-            if (cc_matrix_test_view || cc_custom_screen_selected()) {
-                if (cc_slider_pct != previous_pct) cc_dirty = true;
-            }
-            if (!cc_matrix_test_view && !cc_menu_view) {
-                if (omp_enabled) omp_slider_update(value);
-                else cc_zoom_slider_update(value);
-            }
-        } else cc_slider_valid = false;
+        } else {
+            cc_slider_valid = false;
+            sample_count = sample_index = 0;
+        }
     }
     if (cc_tester_output && (!cc_matrix_test_view || timer_elapsed(cc_tester_output_at) >= 1800)) {
         cc_tester_output = 0;
@@ -807,5 +998,11 @@ void housekeeping_task_user(void) {
     }
     if (!cc_matrix_test_view) cc_tester_active = false;
     cc_tester_sample();
-    if (cc_dirty && timer_elapsed(cc_last_draw) >= 35 && !omp_display_waits_for_input()) cc_redraw();
+    if (!cc_panic_feedback && cc_dirty && timer_elapsed(cc_last_draw) >= 35 && !omp_display_waits_for_input() && !cc_fixed_waiting()) {
+        if (cc_msc_combo && !cc_msc_combo_done) {
+            cc_msc_screen("MASSENSPEICHER", "K0 + K10 WEITER HALTEN", "SD-KARTE WIRD FREIGEGEBEN");
+            cc_dirty = false;
+            cc_last_draw = timer_read();
+        } else cc_redraw();
+    }
 }

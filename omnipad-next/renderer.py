@@ -5,7 +5,8 @@ from colorsys import hsv_to_rgb
 from dataclasses import dataclass
 import math
 
-from model import BASE_GROUPS, MATRIX_TRIGGER_ZONES, ZONE_LEDS, group_reaction, physical_zone
+from model import (BASE_GROUPS, MATRIX_GRADIENT_LED_COUNT, MATRIX_TRIGGER_ZONES, ZONE_LEDS,
+                   group_reaction, physical_zone)
 
 RGB = tuple[int, int, int]
 
@@ -54,7 +55,9 @@ def base_color(light, position, count, t, *, palette=None, event_hue=0, duration
         position = count - position - 1
     level = light["brightness"] / 100
     rate = 1 / 12 + (light["speed"] / 100) ** 2 * (6 - 1 / 12)
-    phase = t * (max(rate, 1 / duration) if duration else rate)
+    # The same user-selected speed applies to continuous and reactive effects.
+    # A short reaction duration must not force the animation to run faster.
+    phase = t * rate
     a = animation_color(light, "a", phase, position, count)
     b = animation_color(light, "b", phase, position, count)
     if palette == "Eine Farbe":
@@ -108,7 +111,9 @@ def render(project: dict, layer: int, now: float, events: list[Pulse]) -> list[R
         for group, reaction in reactions.items():
             if (reaction["enabled"] and 0 <= age < reaction["duration"] / 1000
                     and event.trigger in reaction["triggers"]):
-                zone = "frame" if group == "frame" else MATRIX_TRIGGER_ZONES[event.trigger]
+                zone = ("frame" if group == "frame" else
+                        "matrix" if reaction.get("scope", "Zonenreaktion") == "Gesamtreaktion"
+                        else MATRIX_TRIGGER_ZONES[event.trigger])
                 active[zone] = event
     out = []
     for index in range(73):
@@ -117,16 +122,29 @@ def render(project: dict, layer: int, now: float, events: list[Pulse]) -> list[R
         light = groups[group]
         reaction = reactions[group]
         if reaction["enabled"]:
-            event = active.get(zone)
+            reaction_zone = ("matrix" if group == "matrix" and
+                             reaction.get("scope", "Zonenreaktion") == "Gesamtreaktion"
+                             else zone)
+            event = active.get(reaction_zone)
             if event is None:
                 out.append((0, 0, 0))
                 continue
-            leds = ZONE_LEDS[zone]
+            leds = ZONE_LEDS[reaction_zone]
+            if reaction_zone == "matrix" and light["animation"] == "Verlauf":
+                leds = leds[:MATRIX_GRADIENT_LED_COUNT]
+                if index not in leds:
+                    out.append((0, 0, 0))
+                    continue
             value = base_color(light, leds.index(index), len(leds), now - event.at,
                                palette=reaction["palette"], event_hue=event.hue,
                                duration=reaction["duration"] / 1000)
         else:
             position, count = (index, 30) if index < 30 else (index - 30, 43)
+            if group == "matrix" and light["animation"] == "Verlauf":
+                count = MATRIX_GRADIENT_LED_COUNT
+                if position >= count:
+                    out.append((0, 0, 0))
+                    continue
             value = base_color(light, position, count, now)
         out.append(value)
     return out

@@ -4,11 +4,13 @@ import re
 import struct
 import unicodedata
 
-from key_actions import (BUILTINS, DEFAULT_ACTION, DISPLAY_SHORTCUTS, KEY_MODES, LEGACY_EMPTY,
+from key_actions import (BUILTINS, DEFAULT_ACTION, DISPLAY_SHORTCUTS, InternalMacroCapacityError, KEY_MODES, LEGACY_EMPTY,
                          LIBRARY_PREFIX, MACRO_BYTES, MACRO_CODE, MACRO_SLOTS, NO_ACTION, compile_entry)
 from model import GESTURES, LAYER_DATA
 
 PROFILE_SIZE = 6124
+SD_PROFILE_SIZE = PROFILE_SIZE + 4
+SD_FIRST_ACTION, SD_LAST_ACTION = 0x8000, 0xFFFE
 LAYER_SIZE = 354
 KEY = struct.Struct("<BH5H12s")
 U16 = struct.Struct("<H")
@@ -19,7 +21,7 @@ SLIDER_OFFSET = ENCODER_OFFSET + 4
 MACRO_TABLE = 8 + LAYER_SIZE * MAX_LAYERS + 4 + 16 * 38
 MACRO_POOL = MACRO_TABLE + MACRO_SLOTS * 4
 TO_LAYER = 0x5200
-DEFAULT_DOUBLE = (1, 2, 3, 4, None, 7, 7, 5, 0, None)
+DEFAULT_DOUBLE = (1, 2, 3, 4, None, 7, 8, 5, 0, None)
 KEY_NAMES = tuple(f"K{i}" for i in range(1, 11))
 ROTATION_ACTIONS = ("Encoder links", "Encoder rechts")
 SLIDER_ACTIONS = ("Regler runter", "Regler hoch")
@@ -60,7 +62,7 @@ def factory_key(layer, index, spec):
         return KEY.pack(0, 180, code, 0, 0, 0, 0, packed_text("PUSH" if index == 10 else "K0", 12))
     key = spec["keys"][index]
     code = firmware_code(key["tap"])
-    target = DEFAULT_DOUBLE[index]
+    target = None if layer == 8 else DEFAULT_DOUBLE[index]
     if index == 8 and layer not in (4, 5):
         target = None  # Immediate Ctrl double-tap is handled by firmware.
     return KEY.pack(int(target is not None), 180, code, TO_LAYER + target if target is not None else 0,
@@ -104,11 +106,28 @@ def factory_profile():
     return profile
 
 
-def locked_key(layer, key):
-    return (key in ("K0", "Zusatzbutton")
-            or key == "K5" and layer not in (5, 6)
-            or key == "K9" and layer not in (4, 5, 6)
-            or key == "K10" and layer not in (3, 5, 6))
+FIXED_DANCE_MODE = 3
+FIXED_LABELS = {0xE1: "Umschalt", 0xE0: "Strg", 0xE2: "Alt", 0x2C: "Leertaste"}
+
+
+def fixed_key_code(layer, key):
+    if layer in (5, 6, 8):
+        return 0
+    if key == "K5":
+        return 0xE1
+    if key == "K9" and layer != 4:
+        return 0x2C if layer == 3 else 0xE0
+    if key == "K10" and layer != 3:
+        return 0xE2
+    return 0
+
+
+def fixed_double(code):
+    return TO_LAYER if code == 0xE0 else 0
+
+
+def locked_key(layer, key, gesture=GESTURES[0]):
+    return key in ("K0", "Zusatzbutton") or bool(fixed_key_code(layer, key) and gesture == GESTURES[0])
 
 
 def inferred_mode(actions):
@@ -116,14 +135,105 @@ def inferred_mode(actions):
                              (LEGACY_EMPTY, DEFAULT_ACTION) for gesture in GESTURES[1:]) else "Direkt"
 
 
-def profile_with_assignments(project, existing=None, *, encoder_push=False):
+def key_display_state(project, layer, key):
+    """Resolve project overrides and factory defaults without modifying the project."""
+    target = project["layers"][layer]
+    slots = target["actions"].get(key, {})
+    modes = target.get("key_modes", {})
+    spec = LAYER_DATA["layers"][layer]
+    names = {entry["id"]: entry["name"] for entry in project.get("library", [])}
+    if key == "K0":
+        return "System", [("Lang", "Settings"), (GESTURES[2], "Matrixtester")]
+    factory_codes = (0,) * 5
+    factory_labels = {}
+    fixed = fixed_key_code(layer, key)
+    inherited = key not in modes and all(v == LEGACY_EMPTY for v in slots.values())
+    if key in KEY_NAMES or key == "Encoder kurz":
+        index = KEY_NAMES.index(key) if key in KEY_NAMES else 10
+        factory = KEY.unpack(factory_key(layer, index, spec))
+        factory_codes = factory[2:7]
+        if index < 10:
+            factory_labels[0] = spec["keys"][index]["label"]
+            factory_labels[4] = factory_labels[0]
+        if fixed:
+            factory_codes = (fixed, fixed_double(fixed), 0, 0, 0)
+            factory_labels[0] = FIXED_LABELS[fixed]
+            mode = "Tap Dance" if modes.get(key) == "Tap Dance" else "Direkt"
+            inherited = mode == "Direkt"
+        else:
+            mode = KEY_MODES[factory[0]] if inherited else modes.get(key, inferred_mode(slots))
+    else:
+        mode = "Direkt"
+        if key in ROTATION_ACTIONS:
+            field = ("ccw", "cw")[ROTATION_ACTIONS.index(key)]
+            factory_codes = (firmware_code(spec["encoder"][field]), 0, 0, 0, 0)
+        elif key in SLIDER_ACTIONS:
+            factory_codes = (level_slider(layer)[SLIDER_ACTIONS.index(key)], 0, 0, 0, 0)
+            if all(v == LEGACY_EMPTY for v in slots.values()):
+                slots = target["actions"].get("Regler", {})
+    def code_label(code, index):
+        if not code:
+            return NO_ACTION
+        if TO_LAYER <= code < TO_LAYER + len(LAYER_DATA["layers"]):
+            return "Layer: " + LAYER_DATA["layers"][code-TO_LAYER]["name"]
+        if index in factory_labels:
+            return factory_labels[index]
+        return next((name for name, value in BUILTINS.items() if value == code), f"0x{code:04X}")
+    rows = []
+    for i, gesture in enumerate(GESTURES[:(1, 5, 4)[KEY_MODES.index(mode)]]):
+        value = slots.get(gesture, LEGACY_EMPTY)
+        if inherited or locked_key(layer, key, gesture):
+            label = code_label(factory_codes[i], i)
+        elif (value == DEFAULT_ACTION or fixed and value == LEGACY_EMPTY) and mode == "Tap Dance":
+            label = code_label(factory_codes[i], i)
+        elif value in (LEGACY_EMPTY, DEFAULT_ACTION):
+            label = code_label(factory_codes[0], 0) if i == 0 and mode != "Durchschalten" else NO_ACTION
+        elif value.startswith(LIBRARY_PREFIX):
+            label = names.get(value[len(LIBRARY_PREFIX):], "Fehlender Bibliothekseintrag")
+        else:
+            label = value
+        rows.append((gesture, label))
+    if fixed_double(fixed) and mode == "Direkt":
+        rows.append((GESTURES[1], code_label(fixed_double(fixed), 1)))
+    if key == "Encoder kurz":
+        rows.append(("Lang", "Layerliste"))
+    return mode, rows
+
+
+def action_offsets(profile):
+    """All action slots, including encoder and slider, in the active layer records."""
+    for layer in range(profile[4]):
+        start = 8 + layer * LAYER_SIZE
+        for key in range(12):
+            yield from range(start + KEY_OFFSET + key * KEY.size + 3,
+                             start + KEY_OFFSET + key * KEY.size + 13, 2)
+        yield from (start + ENCODER_OFFSET, start + ENCODER_OFFSET + 2,
+                    start + SLIDER_OFFSET + 4, start + SLIDER_OFFSET + 6)
+
+
+def internal_macros(profile):
+    macros = {}
+    for index in range(profile[6]):
+        offset, length = struct.unpack_from("<2H", profile, MACRO_TABLE + index * 4)
+        macros[index] = profile[MACRO_POOL + offset:MACRO_POOL + offset + length]
+    return macros
+
+
+def profile_with_assignments(project, existing=None, *, encoder_push=False, sd_enabled=False,
+                             card=None, fixed_gestures=False):
     base = factory_profile()
     if existing is not None:
-        if len(existing) != PROFILE_SIZE or existing[:4] != b"OMP2" or not base[4] <= existing[4] <= MAX_LAYERS:
+        if len(existing) not in (PROFILE_SIZE, SD_PROFILE_SIZE) or existing[:4] != b"OMP2" or not 8 <= existing[4] <= MAX_LAYERS:
             raise ValueError("Das gespeicherte Geräteprofil hat eine andere Layer-Struktur.")
         profile = bytearray(existing)
+        if profile[4] == 8:
+            start = 8 + 8 * LAYER_SIZE
+            profile[start:start + LAYER_SIZE] = base[start:start + LAYER_SIZE]
+            profile[4] = 9
     else:
         profile = bytearray(base)
+    if sd_enabled and len(profile) == PROFILE_SIZE:
+        profile.extend(bytes(4))
     library = {entry["id"]: entry for entry in project.get("library", [])}
     pending = {}
 
@@ -147,11 +257,25 @@ def profile_with_assignments(project, existing=None, *, encoder_push=False):
         modes = config.get("key_modes", {})
         for index, name in enumerate((*KEY_NAMES, "Encoder kurz")):
             slots = actions.get(name, {})
-            if locked_key(layer, name) or (name not in modes and all(v == LEGACY_EMPTY for v in slots.values())):
+            offset = start + KEY_OFFSET + index * KEY.size
+            fixed = fixed_key_code(layer, name)
+            if fixed:
+                if modes.get(name) == "Tap Dance":
+                    if not fixed_gestures:
+                        raise ValueError("Für Tap Dance auf fest belegten Tasten braucht das Pad die aktuelle Firmware.")
+                    term = 240 if fixed_double(fixed) else KEY.unpack_from(base, offset)[1]
+                    profile[offset:offset + KEY.size] = KEY.pack(
+                        FIXED_DANCE_MODE, term, fixed, 0, 0, 0, 0, packed_text(FIXED_LABELS[fixed], 12))
+                    for slot in range(1, len(GESTURES)):
+                        default = fixed_double(fixed) if slot == 1 else 0
+                        set_action(offset + 3 + 2 * slot, slots.get(GESTURES[slot]), default)
+                elif modes.get(name) == "Direkt" and profile[offset] == FIXED_DANCE_MODE:
+                    profile[offset:offset + KEY.size] = base[offset:offset + KEY.size]
+                continue
+            if name not in modes and all(v == LEGACY_EMPTY for v in slots.values()):
                 continue
             if name == "Encoder kurz" and not encoder_push:
                 raise ValueError("Für eine eigene Aktion am Encoder-Druck braucht das Pad die aktuelle Firmware.")
-            offset = start + KEY_OFFSET + index * KEY.size
             factory = KEY.unpack_from(base, offset)
             mode = KEY_MODES.index(modes.get(name, inferred_mode(slots))) if index < 10 else 0
             active = (1, 5, 4)[mode]
@@ -186,22 +310,28 @@ def profile_with_assignments(project, existing=None, *, encoder_push=False):
             for index, (value, default) in enumerate(zip(slider, level_slider(layer))):
                 set_action(start + SLIDER_OFFSET + 4 + index * 2, value, default)
 
-    macros = {}
-    if existing is not None:
-        for index in range(existing[6]):
-            offset, length = struct.unpack_from("<2H", existing, MACRO_TABLE + index * 4)
-            macros[index] = existing[MACRO_POOL + offset:MACRO_POOL + offset + length]
-    retained = set()
-    for layer in range(profile[4]):
-        start = 8 + layer * LAYER_SIZE
-        codes = []
-        for key in range(12):
-            codes.extend(KEY.unpack_from(profile, start + KEY_OFFSET + key * KEY.size)[2:7])
-        codes.extend(struct.unpack_from("<2H", profile, start + ENCODER_OFFSET))
-        codes.extend(struct.unpack_from("<2H", profile, start + SLIDER_OFFSET + 4))
-        retained.update(code - MACRO_CODE for code in codes if MACRO_CODE <= code < MACRO_CODE + MACRO_SLOTS)
+    macros = internal_macros(existing) if existing is not None else {}
+    codes = tuple(U16.unpack_from(profile, offset)[0] for offset in action_offsets(profile))
+    retained = {code - MACRO_CODE for code in codes if MACRO_CODE <= code < MACRO_CODE + MACRO_SLOTS}
+    pending_sd = {identifier for identifier in pending.values()
+                  if library[identifier].get("storage") == "sd"}
+    if pending_sd:
+        if card is None or not sd_enabled:
+            raise ValueError("Fuer diese Belegungen wird die SD-Karte im OmniPad benoetigt.")
+        volume = card.volume()
+        previous = struct.unpack_from("<I", profile, PROFILE_SIZE)[0]
+        if previous != volume and any(SD_FIRST_ACTION <= code <= SD_LAST_ACTION for code in codes):
+            raise ValueError("Ein Teil der bestehenden Belegung verweist auf eine andere SD-Karte.")
+        struct.pack_into("<I", profile, PROFILE_SIZE, volume)
+    sd_encoded = {}
     encoded = {}
     for offset, identifier in pending.items():
+        if identifier in pending_sd:
+            if identifier not in sd_encoded:
+                entry = library[identifier]
+                sd_encoded[identifier] = card.store_macro(compile_entry(entry), entry, volume)
+            U16.pack_into(profile, offset, sd_encoded[identifier])
+            continue
         if identifier not in encoded:
             data = compile_entry(library[identifier])
             index = next((i for i, content in macros.items() if content == data), None)
@@ -210,7 +340,7 @@ def profile_with_assignments(project, existing=None, *, encoder_push=False):
                 if index is None:
                     index = next((i for i in range(MACRO_SLOTS) if i not in retained), None)
                 if index is None:
-                    raise ValueError(f"Auf dem Pad sind alle {MACRO_SLOTS} Makro-/Snippetplätze belegt.")
+                    raise InternalMacroCapacityError(f"Alle {MACRO_SLOTS} internen Makro- und Snippetplätze sind belegt.")
                 macros[index] = data
             encoded[identifier] = index
             retained.add(index)
@@ -220,7 +350,7 @@ def profile_with_assignments(project, existing=None, *, encoder_push=False):
             break
         del macros[index]
     if sum(map(len, macros.values())) > MACRO_BYTES:
-        raise ValueError(f"Die belegten Makros und Snippets überschreiten {MACRO_BYTES} Byte.")
+        raise InternalMacroCapacityError(f"Die internen Zuordnungen benötigen mehr als {MACRO_BYTES} Byte.")
     profile[6] = max(macros, default=-1) + 1
     profile[MACRO_TABLE:MACRO_POOL + MACRO_BYTES] = bytes(MACRO_SLOTS * 4 + MACRO_BYTES)
     used = 0

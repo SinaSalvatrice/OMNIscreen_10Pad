@@ -9,18 +9,21 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
+from uuid import NAMESPACE_OID, uuid5
 
 from hid_backend import load_hidapi
-from pad_profile import PROFILE_SIZE, profile_with_assignments
+from key_actions import MACRO_CODE, compile_entry
+from pad_profile import (PROFILE_SIZE, SD_FIRST_ACTION, SD_LAST_ACTION, SD_PROFILE_SIZE,
+                         U16, action_offsets, internal_macros, profile_with_assignments)
 from model import (BASE_GROUPS, COLOR_MODES, EFFECTS, MATRIX_TRIGGER_ZONES,
                    REACTION_PALETTES, SUBZONES, TRIGGERS, ZONE_LEDS, group_reaction)
 
 VIDS = {(0x4F4D, 0x7789), (0xFEED, 0x7789)}
-MATRIX_LAYERS = 8
-PALETTE_OFFSET = 96
+MATRIX_LAYERS = 9
+PALETTE_OFFSET = 36
 BRIGHTNESS_BYTES = MATRIX_LAYERS * 4
 COLOR_BYTES = PALETTE_OFFSET + MATRIX_LAYERS * 2
-LIGHTING_VERSION = 4
+LIGHTING_VERSION = 5
 LIVE_LED_COUNT = 73
 LIVE_CHUNK_BYTES = 27
 TRIGGER_FLAGS = {name: 1 << i for i, name in enumerate(TRIGGERS)}
@@ -47,9 +50,13 @@ def rgb565(hex_color):
 def zone_record(light, reaction, *, zone):
     """Pack the selected triggers and both animation color modes."""
     enabled = bool(light["enabled"]) and light["animation"] != "Aus"
-    flags = int(enabled) | (int(light["reverse"]) << 1) | (int(reaction["enabled"]) << 2)
+    # MZ04 flag bit 3: all five Matrix zones respond together instead of
+    # responding only in the physical group corresponding to the trigger.
+    overall = reaction.get("scope", "Zonenreaktion") == "Gesamtreaktion"
+    flags = (int(enabled) | (int(light["reverse"]) << 1) |
+             (int(reaction["enabled"]) << 2) | (int(overall) << 3))
     triggers = sum(TRIGGER_FLAGS[t] for t in TRIGGERS if t in reaction["triggers"]
-                   and (zone == "frame" or MATRIX_TRIGGER_ZONES[t] == zone))
+                   and (zone == "frame" or overall or MATRIX_TRIGGER_ZONES[t] == zone))
     color_a = COLOR_MODES.index(light.get("color_a_mode", COLOR_MODES[0]))
     color_b = COLOR_MODES.index(light.get("color_b_mode", COLOR_MODES[0]))
     animation = EFFECT_IDS[light["animation"]] | ((color_a + 3 * color_b) << 4)
@@ -78,7 +85,7 @@ class LiveInputs:
 
 def prepare_lighting(project):
     if len(project["layers"]) != MATRIX_LAYERS:
-        raise ProtocolError("Die Firmware hat acht Layer.")
+        raise ProtocolError("Die Firmware hat neun Layer.")
     records = {}
     colors = bytearray(COLOR_BYTES)
     for layer_id, layer in enumerate(project["layers"]):
@@ -87,7 +94,7 @@ def prepare_lighting(project):
         for i, group in enumerate(SUBZONES):
             records[(layer_id, i)] = zone_record(matrix, matrix_reaction, zone=group)
         # Firmware spare storage: rows 8 and 9, slots 0..7.
-        records[(8 + layer_id // 5, layer_id % 5)] = zone_record(frame, frame_reaction, zone="frame")
+        records[(MATRIX_LAYERS + layer_id // 5, layer_id % 5)] = zone_record(frame, frame_reaction, zone="frame")
         offset = layer_id * 4
         colors[offset:offset + 4] = bytes(
             light.get(f"color_{channel}_brightness", 100)
@@ -133,6 +140,17 @@ class Usb:
             raise ProtocolError(f"Falsche HID-Antwort: {response[:3].hex()}")
         return response
 
+    def sd_card(self):
+        from sd_card import SdCard
+        return SdCard(self)
+
+    def sync_sd_library(self, entries, cancel=None):
+        card = self.sd_card()
+        volume = card.volume()
+        for entry in entries:
+            card.store_macro(compile_entry(entry), entry, volume, cancel)
+        return len(entries)
+
     def capabilities(self):
         info = self.exchange((0x08, 0, 0x71))
         if info[3:7] != b"OMP2":
@@ -147,7 +165,7 @@ class Usb:
                 "Die angeschlossene Firmware ist noch MZ01. "
                 "Bitte zuerst die neue UF2 flashen; nichts wurde geschrieben."
             ) from exc
-        if (advanced[3:7] != b"LX02" or advanced[7:10] != bytes((8, 6, PALETTE_OFFSET))
+        if (advanced[3:7] != b"LX02" or advanced[7:10] != bytes((MATRIX_LAYERS, 6, PALETTE_OFFSET))
                 or advanced[10] != LIGHTING_VERSION):
             raise UnsupportedFirmware(
                 "Zum Speichern der neuen Farb- und Animationsmodi bitte die aktuelle UF2 flashen.")
@@ -188,12 +206,12 @@ class Usb:
     def stop_preview(self):
         self.exchange((0x07, 0, 0x7E, 255), timeout=240)
 
-    def read_key_profile(self):
+    def read_key_profile(self, size=PROFILE_SIZE):
         data = bytearray()
-        for offset in range(0, PROFILE_SIZE, 25):
-            size = min(25, PROFILE_SIZE - offset)
-            reply = self.exchange(struct.pack("<3BHB", 0x08, 0, 0x72, offset, size))
-            data.extend(reply[6:6 + size])
+        for offset in range(0, size, 25):
+            count = min(25, size - offset)
+            reply = self.exchange(struct.pack("<3BHB", 0x08, 0, 0x72, offset, count))
+            data.extend(reply[6:6 + count])
         return bytes(data)
 
     def read_active_profile(self):
@@ -202,25 +220,29 @@ class Usb:
             raise ProtocolError("Das Pad meldet ein unbekanntes Anzeigeformat.")
         return bool(reply[6]), reply[8], struct.unpack_from("<I", reply, 10)[0]
 
-    def upload_assignments(self, project):
-        info = self.exchange((0x08, 0, 0x71))
-        if info[3:7] != b"OMP2" or struct.unpack_from("<H", info, 9)[0] != PROFILE_SIZE:
+    def upload_assignments(self, project, *, migrate_sd=False, cancel=None):
+        info = self.exchange(b"\x08\x00\x71SDP1")
+        size, generation = struct.unpack_from("<HI", info, 9)
+        if info[3:7] != b"OMP2" or size not in (PROFILE_SIZE, SD_PROFILE_SIZE):
             raise UnsupportedFirmware("Die Firmware unterstützt dieses Tastenprofil nicht.")
-        generation = struct.unpack_from("<I", info, 11)[0]
-        current = self.read_key_profile() if info[7] else None
-        payload = profile_with_assignments(project, current, encoder_push=bool(info[16] & 32))
+        sd_enabled = size == SD_PROFILE_SIZE and bool(info[16] & 128)
+        if migrate_sd and not sd_enabled:
+            raise UnsupportedFirmware("Bitte die Firmware mit der SD-Dateiverwaltung flashen.")
+        current = self.read_key_profile(size) if info[7] else None
+        entries = project.get("library", ())
+        card = self.sd_card() if sd_enabled and (migrate_sd or any(
+            entry.get("storage") == "sd" for entry in entries)) else None
+        if card is not None:
+            card.cancel = cancel
+        payload = profile_with_assignments(project, current, encoder_push=bool(info[16] & 32),
+                                           sd_enabled=sd_enabled, card=card, fixed_gestures=bool(info[17] & 1))
+        if migrate_sd:
+            payload = self.migrate_sd_macros(payload, entries, card, cancel)
+        if card is not None:
+            card.check_cancel(cancel)
         updated = payload != current
         if updated:
-            checksum = 2166136261
-            for value in payload:
-                checksum = ((checksum ^ value) * 16777619) & 0xFFFFFFFF
-            self.exchange(struct.pack("<3BII", 0x07, 0, 0x73, checksum, generation))
-            for offset in range(0, len(payload), 25):
-                chunk = payload[offset:offset + 25]
-                self.exchange(struct.pack("<3BHB", 0x07, 0, 0x74, offset, len(chunk)) + chunk)
-            self.exchange((0x07, 0, 0x75), timeout=12000)
-            if self.read_key_profile() != payload:
-                raise ProtocolError("Die zurückgelesene Belegung stimmt nicht mit dem Projekt überein.")
+            self.write_key_profile(payload, generation)
             generation = (generation + 1) & 0xFFFFFFFF
         layer = project["active_layer"]
         layer_name = project["layers"][layer]["name"]
@@ -236,6 +258,48 @@ class Usb:
             return f"Belegung gespeichert · am Pad Layer {layer_name} öffnen."
         return f"App-Profil aktiv · Display zeigt {layer_name}"
 
+    def write_key_profile(self, payload, generation):
+        checksum = 2166136261
+        for value in payload:
+            checksum = ((checksum ^ value) * 16777619) & 0xFFFFFFFF
+        self.exchange(struct.pack("<3BII", 0x07, 0, 0x73, checksum, generation))
+        for offset in range(0, len(payload), 25):
+            chunk = payload[offset:offset + 25]
+            self.exchange(struct.pack("<3BHB", 0x07, 0, 0x74, offset, len(chunk)) + chunk)
+        self.exchange((0x07, 0, 0x75), timeout=12000)
+        if self.read_key_profile(len(payload)) != payload:
+            raise ProtocolError("Die zurückgelesene Belegung stimmt nicht mit dem Projekt überein.")
+
+    @staticmethod
+    def migrate_sd_macros(payload, entries, card, cancel):
+        volume = card.volume()
+        macros = internal_macros(payload)
+        profile = bytearray(payload)
+        offsets = tuple(action_offsets(profile))
+        old_volume, = struct.unpack_from("<I", payload, PROFILE_SIZE)
+        if old_volume != volume and any(SD_FIRST_ACTION <= U16.unpack_from(profile, offset)[0] <= SD_LAST_ACTION
+                                        for offset in offsets):
+            raise ProtocolError("Bestehende Zuordnungen verweisen auf eine andere SD-Karte.")
+        for entry in entries:
+            card.store_macro(compile_entry(entry), entry, volume, cancel)
+        migrated = {}
+        for index, bytecode in macros.items():
+            if not bytecode:
+                continue
+            identifier = uuid5(NAMESPACE_OID, f"omnipad-slot-{index}:{bytecode.hex()}").hex
+            entry = {"id": identifier, "kind": "macro", "storage": "sd",
+                     "name": f"Pad-Makro {index + 1}",
+                     "steps": [list(step) for step in struct.iter_unpack("<BH", bytecode)]}
+            # Keep the original internal pool and require a valid SD sequence before switching.
+            compile_entry(entry)
+            migrated[MACRO_CODE + index] = card.store_macro(bytecode, entry, volume, cancel)
+        for offset in offsets:
+            old_code, = U16.unpack_from(profile, offset)
+            if old_code in migrated:
+                U16.pack_into(profile, offset, migrated[old_code])
+        struct.pack_into("<I", profile, PROFILE_SIZE, volume)
+        return bytes(profile)
+
     def read_tints(self):
         output = bytearray()
         for offset in range(0, COLOR_BYTES, 25):
@@ -245,15 +309,15 @@ class Usb:
 
     def read_state(self):
         result = {}
-        for layer in range(8):
+        for layer in range(MATRIX_LAYERS):
             for zone in range(5):
                 result[(layer, zone)] = self.read_zone(layer, zone)
-        for layer in range(8):
-            result[(8 + layer // 5, layer % 5)] = self.read_zone(
-                8 + layer // 5, layer % 5)
+        for layer in range(MATRIX_LAYERS):
+            result[(MATRIX_LAYERS + layer // 5, layer % 5)] = self.read_zone(
+                MATRIX_LAYERS + layer // 5, layer % 5)
         return LightingPayload(result, self.read_tints(), self.read_map())
 
-    def upload(self, project, on_progress=None):
+    def upload(self, project, on_progress=None, *, layer=None):
         payload = prepare_lighting(project)
         stored_version = self.capabilities()
         current = self.read_state()
@@ -266,6 +330,21 @@ class Usb:
         payload.tints = (payload.tints[:BRIGHTNESS_BYTES]
                          + current.tints[BRIGHTNESS_BYTES:PALETTE_OFFSET]
                          + payload.tints[PALETTE_OFFSET:])
+        if layer is not None:
+            if not 0 <= layer < MATRIX_LAYERS:
+                raise ProtocolError("Invalid lighting layer.")
+            if stored_version != LIGHTING_VERSION:
+                raise ProtocolError("Einmalig alle Layer speichern, um das LED-Speicherformat zu aktualisieren.")
+            selected = {(layer, z) for z in range(len(SUBZONES))}
+            selected.add((MATRIX_LAYERS + layer // 5, layer % 5))
+            payload.zones = {key: payload.zones[key] if key in selected else value
+                             for key, value in current.zones.items()}
+            colors = bytearray(current.tints)
+            start = layer * 4
+            colors[start:start + 4] = payload.tints[start:start + 4]
+            for offset in (PALETTE_OFFSET + layer, PALETTE_OFFSET + MATRIX_LAYERS + layer):
+                colors[offset] = payload.tints[offset]
+            payload.tints = bytes(colors)
         if stored_version == LIGHTING_VERSION and current == payload:
             return "Die LED-Konfiguration ist bereits identisch."
         try:

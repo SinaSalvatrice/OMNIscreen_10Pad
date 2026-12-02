@@ -15,6 +15,7 @@ NAMES = {"matrix": "Matrix gesamt (30)", "keys": "Tasten (16)", "slider": "Regle
          "encoder": "Encoder (2)", "k0": "K0 (2)", "display": "Display (7)",
          "frame": "Rahmen (43)"}
 BASE_GROUPS = ("matrix", "frame")
+MATRIX_GRADIENT_LED_COUNT = 20  # LEDs 21-30 in the matrix chain are behind the opaque module.
 EFFECTS = ("Aus", "Statisch", "Atmen", "Wellenlauf", "Lauflicht", "Farbwechsel",
            "Pingpong", "Doppellauflicht", "Glitzern", "Verlauf", "Streifen",
            "Geteilt", "Wandernde Streifen")
@@ -22,6 +23,7 @@ REACTIONS = ("Lichtimpuls", "Aufblitzen", "Welle", "Nachleuchten", "Farbsprung",
              "Komet", "Pingpong", "Glitzern")
 COLOR_MODES = ("Fest", "Farbwechsel", "Regenbogen")
 REACTION_PALETTES = ("Eine Farbe", "Zwei Farben", "Bunt", "Bei jedem Auslösen neu")
+REACTION_SCOPES = ("Zonenreaktion", "Gesamtreaktion")
 BLENDS = ("Überlagern", "Ersetzen", "Addieren")
 TRIGGERS = ("Tastendruck", "Encoder drehen", "Encoder drücken", "Regler bewegen",
             "Zusatzbutton", "Layerwechsel")
@@ -64,6 +66,7 @@ def new_light(zone="matrix"):
         "brightness": 48, "speed": 30, "reverse": False,
         "reactive": {"enabled": False, "triggers": list(TRIGGERS) if zone == "matrix" else ["Layerwechsel"],
                      "palette": REACTION_PALETTES[0],
+                     "scope": "Gesamtreaktion" if zone == "frame" else "Zonenreaktion",
                      "effect": "Lichtimpuls", "color": "#FFE7A8",
                      "blend": "Überlagern", "duration": 400},
     }
@@ -73,12 +76,16 @@ def group_reaction(layer, group):
     local = layer["groups"][group]["reactive"]
     previous = layer.get("reaction")
     if previous is None:
-        return {"palette": REACTION_PALETTES[0], **local}
+        return {"palette": REACTION_PALETTES[0],
+                "scope": "Gesamtreaktion" if group == "frame" else "Zonenreaktion",
+                **local}
     triggers = previous["triggers"]
     if group == "frame":
         # Shared presets only routed layer changes to the frame.
         triggers = [trigger for trigger in triggers if trigger == "Layerwechsel"]
-    return {"palette": REACTION_PALETTES[0], **local, **previous, "triggers": list(triggers)}
+    return {"palette": REACTION_PALETTES[0],
+            "scope": "Gesamtreaktion" if group == "frame" else "Zonenreaktion",
+            **local, **previous, "triggers": list(triggers)}
 
 
 def new_project():
@@ -92,6 +99,9 @@ def new_project():
             assignments[name] = {"1×": "Unbelegt"}
         layers.append({"id": spec["id"], "name": spec["name"], "groups": groups,
                        "led_overrides": {}, "actions": assignments})
+    for layer in layers[:-1]:
+        layer["actions"]["K7"][GESTURES[1]] = "Layer: NUMBERS"
+        layer["key_modes"] = {"K7": "Tap Dance"}
     return {"schema": SCHEMA, "active_layer": 1, "layers": layers,
             "display_templates": {name: "" for name in SCREENS}, "library": []}
 
@@ -124,7 +134,20 @@ def valid_reaction(r):
             and all(t in TRIGGERS for t in r["triggers"])
             and valid_color(r.get("color"))
             and r.get("palette", REACTION_PALETTES[0]) in REACTION_PALETTES
+            and r.get("scope", REACTION_SCOPES[0]) in REACTION_SCOPES
             and valid_color(r.get("color_b", r["color"])))
+
+
+def migrate_layers(p):
+    if isinstance(p, dict) and p.get("schema") == SCHEMA and isinstance(p.get("layers"), list):
+        layers = p["layers"]
+        if [x.get("id") for x in layers] == list(LAYER_IDS[:-1]):
+            layers.append(new_project()["layers"][-1])
+            for layer in layers[:-1]:
+                layer.setdefault("key_modes", {})["K7"] = "Tap Dance"
+                slots = layer["actions"].setdefault("K7", {})
+                slots[GESTURES[1]] = "Layer: NUMBERS"
+    return p
 
 
 def validate(p):
@@ -140,6 +163,7 @@ def validate(p):
         raise ValueError("Ungültige Snippetbibliothek.")
     for entry in entries:
         if (not isinstance(entry, dict) or not valid_library_id(entry.get("id")) or entry["id"] in ids
+                or entry.get("storage", "internal") not in ("internal", "sd")
                 or not isinstance(entry.get("name"), str) or not entry["name"].strip()
                 or not (entry.get("kind") == "text" and isinstance(entry.get("text"), str)
                         or entry.get("kind") == "macro" and isinstance(entry.get("steps"), list)
@@ -199,7 +223,7 @@ def save_project(p, path):
 
 def load_project(path):
     with Path(path).open("r", encoding="utf-8") as f:
-        project = validate(json.load(f))
+        project = validate(migrate_layers(json.load(f)))
     project.setdefault("library", [])
     for layer in project["layers"]:
         for group in BASE_GROUPS:

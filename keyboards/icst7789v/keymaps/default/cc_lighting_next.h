@@ -1,7 +1,7 @@
 // MZ04 stores a palette and two color brightness values per group and layer.
 #pragma once
 
-#define CC_NEXT_LAYER_COUNT 8u
+#define CC_NEXT_LAYER_COUNT 9u
 #define CC_NEXT_ZONE_COUNT 6u
 
 enum {
@@ -19,13 +19,13 @@ static bool cc_next_active(void) {
 }
 
 static const omp_zone_t *cc_next_frame_zone(uint8_t layer) {
-    return &cc_rgb.matrix_zones[8u + layer / OMP_MATRIX_ZONE_COUNT][layer % OMP_MATRIX_ZONE_COUNT];
+    return &cc_rgb.matrix_zones[(cc_matrix_version() >= 5 ? 9u : 8u) + layer / OMP_MATRIX_ZONE_COUNT][layer % OMP_MATRIX_ZONE_COUNT];
 }
 
 static uint16_t cc_next_tint(uint8_t layer, uint8_t zone) {
     const uint8_t *all = (const uint8_t *)cc_rgb.matrix_zones;
     uint16_t result = 0;
-    memcpy(&result, all + CC_NEXT_TINT_OFFSET + (layer * CC_NEXT_ZONE_COUNT + zone) * 2u, 2u);
+    memcpy(&result, all + 480u + (layer * CC_NEXT_ZONE_COUNT + zone) * 2u, 2u);
     return result;
 }
 
@@ -115,7 +115,8 @@ static rgb_t cc_next_base(const omp_zone_t *z, uint8_t position, uint8_t count,
     const uint32_t speed = z->speed;
     const uint32_t rate = 83u + speed * speed * 5917u / 65025u;
     uint32_t period = 1000000u / rate;
-    if (duration && period > duration) period = duration;
+    // Speed also controls reactive animations. Duration only gates how long
+    // the reaction is visible; it must never accelerate the selected effect.
     const uint32_t elapsed = now % period;
     const uint8_t phase = elapsed * 256u / period;
     uint32_t step = elapsed * count / period;
@@ -138,25 +139,29 @@ static rgb_t cc_next_base(const omp_zone_t *z, uint8_t position, uint8_t count,
     return omp_effect_pixel(effects[effect], a, b, z->brightness, position, count, step, phase);
 }
 
+// The last ten LEDs in the matrix chain sit under the opaque module.
+#define CC_NEXT_MATRIX_GRADIENT_LED_COUNT 20u
+#define CC_NEXT_GRADIENT_EFFECT 9u
+
 static void cc_next_lighting_tick(uint32_t now) {
     const uint8_t version = cc_matrix_version();
     if (version < 2) return;
     const bool fixed_zones = version >= 3;
     const bool serpentine = cc_rgb.zone_map[5] == cc_default_matrix_zone(5, true);
-    const uint8_t layer = cc_active < CC_NEXT_LAYER_COUNT ? cc_active : 1u;
+    const uint8_t layer = cc_active < (version >= 5 ? CC_NEXT_LAYER_COUNT : 8u) ? cc_active : 1u;
     if (cc_next_event_layer != layer) {
         cc_next_event_layer = layer;
         cc_next_event_armed = 0;
     }
-    const uint8_t *color_data = (const uint8_t *)cc_rgb.matrix_zones + CC_NEXT_TINT_OFFSET;
-    const uint8_t *palettes = color_data + CC_NEXT_TINT_BYTES;
+    const uint8_t *color_data = (const uint8_t *)cc_rgb.matrix_zones + (version >= 5 ? CC_NEXT_TINT_OFFSET : 480u);
+    const uint8_t *palettes = color_data + (version >= 5 ? CC_NEXT_TINT_BYTES : 96u);
     const uint8_t shared_palette = fixed_zones ? palettes[layer] : 0;
     cc_next_colors_t matrix_colors = {shared_palette, 100, 100};
     cc_next_colors_t frame_colors = matrix_colors;
     if (version >= 4) {
         const uint8_t *levels = color_data + layer * 4u;
         matrix_colors = (cc_next_colors_t){palettes[layer], levels[0], levels[1]};
-        frame_colors = (cc_next_colors_t){palettes[CC_NEXT_LAYER_COUNT + layer], levels[2], levels[3]};
+        frame_colors = (cc_next_colors_t){palettes[(version >= 5 ? CC_NEXT_LAYER_COUNT : 8u) + layer], levels[2], levels[3]};
     }
     uint8_t zone_count[CC_NEXT_ZONE_COUNT] = {0};
     uint8_t zone_position[CC_NEXT_ZONE_COUNT] = {0};
@@ -175,7 +180,9 @@ static void cc_next_lighting_tick(uint32_t now) {
         uint8_t position = frame ? index - CC_RGB_MAIN_LED_COUNT : index;
         uint8_t count = frame ? CC_RGB_FRAME_LED_COUNT : CC_RGB_MAIN_LED_COUNT;
         const uint8_t local_position = zone_position[zone]++;
-        if (!fixed_zones && !frame && !(z->triggers & 64u)) {
+        const bool local_matrix = !fixed_zones && !frame && !(z->triggers & 64u);
+        const bool matrix_gradient = !frame && (z->effect & 15u) == CC_NEXT_GRADIENT_EFFECT;
+        if (local_matrix) {
             position = local_position;
             count = zone_count[zone];
         }
@@ -184,10 +191,24 @@ static void cc_next_lighting_tick(uint32_t now) {
             uint8_t hue = 0;
             const uint16_t duration = z->duration * 10u;
             const uint32_t age = cc_next_reaction_age(z, now, &hue);
-            if (age < duration)
-                rgb = cc_next_base(z, local_position, zone_count[zone], age, true,
-                                   duration, colors, hue);
+            if (age < duration) {
+                // MZ04 bit 3 selects whether the reaction runs over the
+                // entire 30-LED Matrix or only the triggered physical zone.
+                const bool all_matrix = !frame && (z->flags & 8u);
+                const bool visible_gradient = all_matrix && matrix_gradient;
+                const uint8_t reactive_position = visible_gradient ? index : all_matrix ? led : local_position;
+                const uint8_t reactive_count = visible_gradient ? CC_NEXT_MATRIX_GRADIENT_LED_COUNT :
+                                               all_matrix ? CC_RGB_MAIN_LED_COUNT : zone_count[zone];
+                if (reactive_position < reactive_count)
+                    rgb = cc_next_base(z, reactive_position, reactive_count, age, true,
+                                       duration, colors, hue);
+            }
         } else {
+            if (matrix_gradient && !local_matrix) count = CC_NEXT_MATRIX_GRADIENT_LED_COUNT;
+            if (position >= count) {
+                rgblight_driver.set_color(led, 0, 0, 0);
+                continue;
+            }
             rgb = cc_next_base(z, position, count, now, fixed_zones, 0, colors, 0);
             if (!fixed_zones && (z->flags & 4u) && z->triggers) {
                 if (z->flags & 2u) position = count - 1u - position;

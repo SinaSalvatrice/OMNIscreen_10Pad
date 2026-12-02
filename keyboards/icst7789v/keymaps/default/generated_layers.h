@@ -2,7 +2,7 @@
 // Regenerate with: python scripts/generate_layer_system.py
 #pragma once
 #include <stdint.h>
-#define CC_LAYER_COUNT 8
+#define CC_LAYER_COUNT 9
 #define CC_KEY_COUNT 10
 typedef struct {
   const char *name;
@@ -79,4 +79,10 @@ static const cc_layer_desc_t cc_layers[CC_LAYER_COUNT] = {
    {KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO},
    KC_MPRV, KC_MNXT, KC_MPLY,
    {0x0180, 0x03C0, 0x07E0, 0x0E70, 0x1C38, 0x381C, 0x718E, 0x399C, 0x1DB8, 0x0F70, 0x07E0, 0x03C0, 0x0180, 0x0000, 0x0000, 0x0000}},
+  {"NUMBERS", 0xDDAB,
+   {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"},
+   {KC_1, KC_2, KC_3, KC_4, KC_5, KC_6, KC_7, KC_8, KC_9, KC_0},
+   {KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO},
+   MS_WHLU, MS_WHLD, KC_ENT,
+   {0x7770, 0x7770, 0x0000, 0x7770, 0x7770, 0x0000, 0x7770, 0x7770, 0x0000, 0x0700, 0x0700, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000}},
 };

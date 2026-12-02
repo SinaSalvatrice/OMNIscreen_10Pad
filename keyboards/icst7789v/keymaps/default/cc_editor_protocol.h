@@ -103,8 +103,7 @@ static bool omp_command(uint8_t *data, uint8_t length) {
     }
     if (id == 0x76 && !get && data[3] <= 2) {
         omp_preview_active = false;
-        omp_release_all();
-        clear_keyboard();
+        cc_release_host_inputs();
         cc_tester_active = data[3] == 2;
         cc_tester_last_poll = timer_read();
         cc_k0_tap_count = 0;
@@ -118,14 +117,19 @@ static bool omp_command(uint8_t *data, uint8_t length) {
         return true;
     }
     if (id == 0x71 && get) {
+        // Legacy editors negotiate the original payload. SD-aware editors
+        // explicitly request the extra four bytes used to bind the volume.
+        const uint16_t size = !memcmp(&data[3], "SDP1", 4) ? sizeof(omp_profile) : OMP_INTERNAL_PROFILE_SIZE;
         memcpy(&data[3], "OMP2", 4);
         data[7] = cc_visual_profile_available;
         data[8] = OMP_LAYERS;
-        data[9] = sizeof(omp_profile) & 255u;
-        data[10] = sizeof(omp_profile) >> 8;
+        data[9] = size & 255u;
+        data[10] = size >> 8;
         memcpy(&data[11], &omp_generation, 4);
         data[15] = CC_PCF8575_MATRIX;
-        data[16] = 127; // Includes selecting the verified app profile and its active layer over USB.
+        data[16] = 255; // Includes selecting the verified app profile and its active layer over USB.
+        data[17] = 1; // Fixed base actions support additional Tap Dance gestures.
+        data[18] = 1; // USB startup input guard and matrix-driven MSC shortcut.
         return true;
     }
     if (id == 0x72 && get && cc_visual_profile_available) {
@@ -161,10 +165,16 @@ static bool omp_command(uint8_t *data, uint8_t length) {
         omp_receiving = false;
     } else if (id == 0x75 && !get && omp_receiving) {
         omp_receiving = false;
-        if (omp_received == sizeof(omp_incoming) && omp_profile_valid(&omp_incoming) &&
-            omp_checksum(&omp_incoming, sizeof(omp_incoming)) == omp_expected_checksum) {
+        if ((omp_received == sizeof(omp_incoming) || omp_received == OMP_INTERNAL_PROFILE_SIZE) &&
+            omp_checksum(&omp_incoming, omp_received) == omp_expected_checksum) {
+            if (omp_received == OMP_INTERNAL_PROFILE_SIZE && cc_visual_profile_available)
+                omp_incoming.sd_volume = omp_profile.sd_volume;
+            if (!omp_profile_valid(&omp_incoming)) {
+                data[0] = id_unhandled;
+                return true;
+            }
             const uint8_t previous_layer = cc_active;
-            omp_release_all();
+            cc_release_host_inputs();
             if (omp_store()) {
                 cc_screen_selection = CC_SCREEN_AUTO;
                 omp_screen_invalid = true;

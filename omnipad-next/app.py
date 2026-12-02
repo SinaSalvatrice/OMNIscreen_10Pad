@@ -6,21 +6,24 @@ import time
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
+from uuid import uuid4
 from tkinter import colorchooser, filedialog, messagebox, ttk
 from xml.etree import ElementTree
 
 from device import LiveUsb
-from key_actions import (BUILTINS, DEFAULT_ACTION, FUNCTIONS, KEY_MODES, LEGACY_EMPTY,
+from key_actions import (LAYER_ACTIONS, BUILTINS, DEFAULT_ACTION, FUNCTIONS, InternalMacroCapacityError, KEY_MODES, LEGACY_EMPTY,
                          LETTERS, LIBRARY_PREFIX, MEDIA, MOUSE, NAVIGATION, NO_ACTION,
                          NUMBERS, SHORTCUTS)
 from library_editor import LibraryEditor
-from pad_profile import KEY_NAMES, ROTATION_ACTIONS, SLIDER_ACTIONS, inferred_mode, locked_key
+from pad_profile import KEY_NAMES, ROTATION_ACTIONS, SLIDER_ACTIONS, fixed_key_code, locked_key, key_display_state
 from protocol import prepare_lighting, ProtocolError
 from model import (BASE_GROUPS, COLOR_MODES, EFFECTS, GESTURES,
                    LAYER_DATA, LAYER_IDS, NAMES, PROTECTED,
-                   REACTION_PALETTES, ROOT, SCREENS, TRIGGERS, load_project,
+                   REACTION_PALETTES, REACTION_SCOPES, ROOT, SCREENS, TRIGGERS, load_project,
                    new_project, save_project)
 from renderer import Pulse, hexrgb, render
+from sd_page import SdPage
 
 BG = "#111923"
 PANEL = "#1A2734"
@@ -65,7 +68,7 @@ class ScrollFrame(tk.Frame):
         widgets = [self]
         while widgets:
             widget = widgets.pop()
-            widget.bindtags((self.wheel_tag, *widget.bindtags()))
+            widget.bindtags((self.wheel_tag, *(tag for tag in widget.bindtags() if tag != self.wheel_tag)))
             widgets.extend(widget.winfo_children())
 
     def destroy(self):
@@ -101,7 +104,10 @@ class App:
         self.usb = LiveUsb()
         self.usb_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="OmniPad USB")
         self.usb_future = None
+        self.sd_running = None
+        self.sd_cancel = None
         self.usb_busy = False
+        self.sd_status = tk.StringVar(value="")
         self.usb_refresh = False
         self.device_status = tk.StringVar(value="OmniPad wird gesucht …")
         self.live_status = tk.StringVar(value="Warte auf OmniPad …")
@@ -151,7 +157,7 @@ class App:
         left.pack_propagate(False)
         self.text(left, "OmniPad", size=19, bold=True).pack(anchor="w", pady=(12, 4))
         self.text(left, "NEXT  /  LOKAL", color=ACCENT, size=9).pack(anchor="w", pady=(0, 30))
-        for title in ("Gerät", "LEDs", "Belegung", "Snippets & Makros", "Display"):
+        for title in ("Gerät", "LEDs", "Belegung", "Snippets & Makros", "Display", "SD-Karte"):
             btn = tk.Button(left, text=title, anchor="w", bd=0, relief="flat",
                             font=("Segoe UI", 12), padx=16, pady=13,
                             command=lambda v=title: self.show(v))
@@ -226,8 +232,12 @@ class App:
         self.build_page()
 
     def build_page(self):
-        for w in self.content.winfo_children():
-            w.destroy()
+        self._loading = True
+        try:
+            for w in self.content.winfo_children():
+                w.destroy()
+        finally:
+            self._loading = False
         self.title.configure(text=self.view)
         for key, btn in self.nav_buttons.items():
             btn.configure(bg=ACCENT if key == self.view else PANEL,
@@ -239,6 +249,8 @@ class App:
             self.build_keys_page()
         elif self.view == "Snippets & Makros":
             self.build_library_page()
+        elif self.view == "SD-Karte":
+            self.build_sd_page()
         elif self.view == "Display":
             self.build_display_page()
         else:
@@ -267,6 +279,32 @@ class App:
         row.pack(anchor="w")
         ttk.Button(row, text="Projekt öffnen", command=self.open_project).pack(side="left", padx=(0, 7))
         ttk.Button(row, text="Speichern unter …", command=self.save_as).pack(side="left")
+    def build_sd_page(self):
+        self.sd_page = SdPage(self, self.content)
+
+    def start_sd_job(self, label, work, done=None, *, cancellable=False):
+        if self.usb_busy:
+            return False
+        self.sd_cancel = Event() if cancellable else None
+        cancel = self.sd_cancel
+        self.sd_running = (done,)
+        self.usb_busy = True
+        self.update_sd_cancel_button()
+        self.sd_status.set(label + " …")
+        self.status.set(label + " …")
+        self.usb_future = self.usb_worker.submit(self.usb.run_sd, lambda usb: work(usb, cancel))
+        return True
+
+    def update_sd_cancel_button(self):
+        button = getattr(self, "library_cancel_button", None)
+        if button is not None and button.winfo_exists():
+            button.configure(state="normal" if self.sd_cancel is not None else "disabled")
+
+    def cancel_sd_job(self):
+        if self.sd_cancel is not None:
+            self.sd_cancel.set()
+            self.sd_status.set("SD-Operation wird abgebrochen …")
+
     def check_device(self):
         self.usb_refresh = True
 
@@ -329,10 +367,12 @@ class App:
             buttons.grid_columnconfigure(i % 3, weight=1)
         right = self.card(area)
         right.grid(row=0, column=1, sticky="nsew")
-        self.upload_button = ttk.Button(right, text="LEDs auf Pad speichern",
+        self.upload_button = ttk.Button(right, text="Aktuellen Layer speichern",
                                         command=self.upload_lighting,
                                         state="disabled" if self.usb_busy else "normal")
         self.upload_button.pack(fill="x", pady=(0, 10))
+        ttk.Button(right, text="Alle Layer speichern",
+                   command=lambda: self.upload_lighting(all_layers=True)).pack(fill="x", pady=(0, 10))
         self.text(right, "LED-Bereich", color=MUTED, size=10).pack(anchor="w")
         self.zone_option = ttk.Combobox(right, state="readonly",
                                         values=[NAMES[z] for z in BASE_GROUPS])
@@ -368,28 +408,87 @@ class App:
                      values=EFFECTS).pack(fill="x", pady=(4, 0))
         ttk.Checkbutton(form, text="Richtung umkehren", variable=v["reverse"]).pack(
             anchor="w", pady=(4, 6))
-        for key, title in (("color_a", "Farbe A"), ("color_b", "Farbe B")):
-            self.text(form, title, color=MUTED, size=10).pack(anchor="w", pady=(5, 0))
-            row = tk.Frame(form, bg=PANEL)
-            row.pack(fill="x", pady=(2, 3))
-            ttk.Button(row, textvariable=v[key],
-                       command=lambda k=key: self.pick_color(v[k], v[k + "_mode"])).pack(
-                           side="left", padx=(0, 4))
+        # Two visible color swatches with editable hex values. The color mode
+        # and per-channel brightness remain independent as before.
+        self.color_swatches = {}
+        self.color_hex_vars = {}
+        self.color_entries = {}
+        color_row = tk.Frame(form, bg=PANEL)
+        color_row.pack(fill="x", pady=(7, 5))
+        color_row.columnconfigure(0, weight=1, uniform="ledcolors")
+        color_row.columnconfigure(1, weight=1, uniform="ledcolors")
+        for column, (key, title) in enumerate((("color_a", "Farbe A"), ("color_b", "Farbe B"))):
+            box = tk.Frame(color_row, bg=PANEL)
+            box.grid(row=0, column=column, sticky="nsew",
+                     padx=(0, 5) if column == 0 else (5, 0))
+            self.text(box, title, color=MUTED, size=10, bold=True).pack(
+                anchor="w", pady=(0, 5))
+            picker_row = tk.Frame(box, bg=PANEL)
+            picker_row.pack(fill="x")
+            swatch = tk.Button(
+                picker_row, text="", bg=CARD, activebackground=CARD,
+                relief="flat", bd=1, highlightthickness=1,
+                highlightbackground="#546A79", height=2, cursor="hand2",
+                command=lambda k=key: self.pick_color(v[k], v[k + "_mode"]))
+            swatch.pack(side="left", fill="x", expand=True, ipady=4)
+            self.color_swatches[key] = swatch
+            ttk.Button(picker_row, text="…", width=3,
+                       command=lambda k=key: self.pick_color(
+                           v[k], v[k + "_mode"])).pack(side="left", padx=(4, 0))
+            hex_var = tk.StringVar()
+            entry = tk.Entry(box, textvariable=hex_var, bg=CARD, fg=TEXT,
+                             insertbackground=TEXT, selectbackground=ACCENT,
+                             relief="flat", justify="center",
+                             font=("Consolas", 10), width=9)
+            entry.pack(fill="x", pady=(5, 6), ipady=5)
+            entry.bind("<Return>", lambda _event, k=key: self.commit_hex_color(k))
+            entry.bind("<FocusOut>", lambda _event, k=key: self.commit_hex_color(k))
+            self.color_hex_vars[key] = hex_var
+            self.color_entries[key] = entry
+            hex_var.trace_add(
+                "write", lambda *_args, k=key: self.hex_color_changed(k))
             for mode in COLOR_MODES:
-                ttk.Radiobutton(row, text=mode, variable=v[key + "_mode"], value=mode).pack(
-                    side="left")
-            self.make_scale(form, f"Helligkeit {title} (%)", v[key + "_brightness"], 0, 100)
+                ttk.Radiobutton(box, text=mode, variable=v[key + "_mode"],
+                                value=mode).pack(anchor="w")
+            self.make_scale(box, "Helligkeit (%)", v[key + "_brightness"], 0, 100)
+
+        self.text(form, "A/B-Farbmischung", color=MUTED, size=10).pack(
+            anchor="w", pady=(3, 3))
+        self.color_mix_canvas = tk.Canvas(
+            form, height=35, bg=CARD, highlightthickness=1,
+            highlightbackground="#546A79")
+        self.color_mix_canvas.pack(fill="x", pady=(0, 4))
+        self.color_mix_canvas.bind(
+            "<Configure>", lambda _event: self.refresh_color_previews())
+        self.text(form,
+                  "Feste Basisfarben und Kanalhelligkeiten. Dynamische Modi "
+                  "siehst du in der LED-Vorschau.",
+                  color=MUTED, size=9, wrap=295).pack(anchor="w", pady=(0, 8))
+        for key in ("color_a", "color_b", "color_a_mode", "color_b_mode",
+                    "color_a_brightness", "color_b_brightness"):
+            v[key].trace_add("write",
+                             lambda *_args: self.refresh_color_previews())
         self.make_scale(form, "Gesamthelligkeit (%)", v["brightness"], 0, 100)
-        self.make_scale(form, "Geschwindigkeit", v["speed"], 0, 100)
+        self.make_scale(form, "Animationsgeschwindigkeit (auch reaktiv)", v["speed"], 0, 100)
 
         form = reaction_page.body
         self.reaction_vars = {
             "enabled": tk.BooleanVar(),
             "palette": tk.StringVar(),
+            "scope": tk.StringVar(),
             "duration": tk.IntVar(),
         }
         r = self.reaction_vars
         ttk.Checkbutton(form, text="Reaktion aktiv", variable=r["enabled"]).pack(anchor="w")
+        self.text(form, "Reaktionsbereich", size=11, bold=True).pack(anchor="w", pady=(12, 4))
+        for scope in REACTION_SCOPES:
+            ttk.Radiobutton(form, text=scope, value=scope,
+                            variable=r["scope"]).pack(anchor="w", pady=2)
+        self.text(form,
+                  "Zonenreaktion: nur die auslösende Tastengruppe, Regler-, Encoder-, "
+                  "K0- oder Displayzone. Gesamtreaktion: alle 30 Matrix-LEDs. "
+                  "Am Frame reagieren in beiden Fällen alle 43 LEDs.",
+                  color=MUTED, size=9, wrap=300).pack(anchor="w", pady=(3, 9))
         self.text(form, "Trigger", size=11, bold=True).pack(anchor="w", pady=(8, 3))
         trigger_grid = tk.Frame(form, bg=PANEL)
         trigger_grid.pack(fill="x")
@@ -401,7 +500,10 @@ class App:
         self.text(form, "Farbprofil", color=MUTED, size=10).pack(anchor="w", pady=(5, 3))
         ttk.Combobox(form, state="readonly", textvariable=r["palette"],
                      values=REACTION_PALETTES).pack(fill="x")
-        self.make_scale(form, "Dauer (ms)", r["duration"], 50, 2000)
+        self.make_scale(form, "Animationsgeschwindigkeit (auch reaktiv)", v["speed"], 0, 100)
+        self.text(form, "Tempo = Bewegung der Animation · Dauer = Zeit, in der die Reaktion aktiv ist.",
+                  color=MUTED, size=9, wrap=300).pack(anchor="w", pady=(3, 6))
+        self.make_scale(form, "Reaktionsdauer (ms)", r["duration"], 50, 2000)
         for var in (*v.values(), *r.values(), *self.trigger_vars.values()):
             var.trace_add("write", self.write_light)
         animation_page.bind_contents()
@@ -433,6 +535,80 @@ class App:
                 variable.set(trigger in reaction["triggers"])
         finally:
             self._loading = False
+        self.refresh_color_previews()
+
+    def hex_color_changed(self, key):
+        """Apply complete hex colors immediately; keep partial typing local."""
+        if not hasattr(self, "color_hex_vars") or key not in self.color_hex_vars:
+            return
+        from model import valid_color
+        raw = self.color_hex_vars[key].get().strip()
+        entry = self.color_entries[key]
+        if not entry.winfo_exists():
+            return
+        entry.configure(fg=TEXT if valid_color(raw) or not raw else "#F0A0A0")
+        if self._loading or not valid_color(raw):
+            return
+        normalized = raw.upper()
+        if self.light_vars[key].get() != normalized:
+            self.light_vars[key].set(normalized)
+            # An explicitly typed static color should also be used by the
+            # animation; otherwise an old Rainbow mode hides the change.
+            self.light_vars[key + "_mode"].set(COLOR_MODES[0])
+
+    def commit_hex_color(self, key):
+        """On leaving the field, discard invalid/incomplete hex input."""
+        if self._loading:
+            return
+        from model import valid_color
+        raw = self.color_hex_vars[key].get().strip()
+        if valid_color(raw):
+            self.light_vars[key].set(raw.upper())
+        else:
+            self.color_hex_vars[key].set(self.light_vars[key].get())
+        self.refresh_color_previews()
+
+    def refresh_color_previews(self):
+        """Keep swatches, valid hex inputs and brightness-aware A/B mix in sync."""
+        if self.view != "LEDs" or not hasattr(self, "color_swatches"):
+            return
+        from model import valid_color
+        for key, button in self.color_swatches.items():
+            if not button.winfo_exists():
+                return
+            value = self.light_vars[key].get()
+            if not valid_color(value):
+                continue
+            button.configure(bg=value, activebackground=value)
+            entry = self.color_entries[key]
+            if entry.winfo_exists() and self.root.focus_get() != entry:
+                if self.color_hex_vars[key].get() != value:
+                    self.color_hex_vars[key].set(value)
+                entry.configure(fg=TEXT)
+        canvas = self.color_mix_canvas
+        if not canvas.winfo_exists():
+            return
+        values = [self.light_vars[key].get() for key in ("color_a", "color_b")]
+        if not all(valid_color(value) for value in values):
+            return
+        levels = [self.light_vars[key + "_brightness"].get() / 100
+                  for key in ("color_a", "color_b")]
+        endpoints = [
+            tuple(round(int(value[i:i + 2], 16) * level) for i in (1, 3, 5))
+            for value, level in zip(values, levels)
+        ]
+        canvas.delete("all")
+        width = max(canvas.winfo_width(), 2)
+        height = max(canvas.winfo_height(), 2)
+        segments = max(2, min(48, width))
+        for i in range(segments):
+            weight = (i + .5) / segments
+            rgb = tuple(round(a * (1 - weight) + b * weight)
+                        for a, b in zip(endpoints[0], endpoints[1]))
+            color = "#{:02X}{:02X}{:02X}".format(*rgb)
+            canvas.create_rectangle(i * width / segments, 0,
+                                    (i + 1) * width / segments + 1, height,
+                                    fill=color, outline="")
 
     def change_zone(self, _event=None):
         self.zone = BASE_GROUPS[self.zone_option.current()]
@@ -514,21 +690,20 @@ class App:
             self.preview_canvas.itemconfigure(item, fill=hexrgb(colors[i]))
         return colors
 
-    def upload_lighting(self):
+    def upload_lighting(self, *, all_layers=False):
         if self.usb_busy:
             return
         try:
-            prepare_lighting(self.project)  # Validate before opening USB.
+            prepare_lighting(self.project)
         except (ProtocolError, ValueError, KeyError) as exc:
             messagebox.showerror("LEDs ans Pad", str(exc), parent=self.root)
             return
-        if not messagebox.askyesno(
-            "LEDs auf Pad speichern",
-            "Die LED-Einstellungen aller acht Layer werden auf dem Gerät ersetzt.\n"
-            "Firmware-Tasten, Menüs und App-Profil bleiben unverändert. Fortfahren?",
-            parent=self.root):
-            return
-        self.start_upload("LED-Einstellungen")
+        layer = None if all_layers else self.layer
+        description = ("Die LED-Einstellungen aller neun Layer werden ersetzt."
+                       if all_layers else
+                       f"Nur Layer {self.project['layers'][layer]['name']} wird gespeichert. Andere Layer bleiben unver\u00e4ndert.")
+        if messagebox.askyesno("LEDs auf Pad speichern", description, parent=self.root):
+            self.start_upload("LED-Einstellungen", layer=layer)
 
     def upload_keys(self):
         if self.usb_busy:
@@ -540,14 +715,14 @@ class App:
         ):
             self.start_upload("Tastenbelegung", assignments=True)
 
-    def start_upload(self, title, *, assignments=False):
+    def start_upload(self, title, *, assignments=False, layer=None):
         self.usb_busy = True
         self.upload_title = title
         self.live_status.set("Live-Vorschau pausiert während der Übertragung")
         self.status.set(f"{title} wird übertragen …")
         self.upload_button.configure(state="disabled")
         self.usb_future = self.usb_worker.submit(
-            self.usb.upload, copy.deepcopy(self.project), assignments=assignments)
+            self.usb.upload, copy.deepcopy(self.project), assignments=assignments, layer=layer)
 
     def update_live_inputs(self, info, now):
         self.device_status.set(f"{info.status}\n{info.detail}" if info.detail else info.status)
@@ -571,7 +746,9 @@ class App:
             for bit, trigger in enumerate(TRIGGERS):
                 if triggers & (1 << bit):
                     self.simulate(trigger, now)
-            if info.preview:
+            if inputs.layer != self.layer:
+                self.live_status.set(f"Pad auf Layer {inputs.layer}: Vorschau nur in der App")
+            elif info.preview:
                 self.live_status.set("Live am Pad")
             elif not inputs.preview_allowed:
                 self.live_status.set("Pad-Vorschau pausiert · Beleuchtung oder Matrixtester prüfen")
@@ -584,12 +761,33 @@ class App:
         now = time.monotonic() - self.started
         if self.usb_future is not None and self.usb_future.done():
             future, self.usb_future = self.usb_future, None
-            if self.usb_busy:
+            if self.sd_running is not None:
+                done, = self.sd_running
+                self.sd_running = self.sd_cancel = None
+                self.usb_busy = False
+                self.update_sd_cancel_button()
+                result, error = None, None
+                try:
+                    result = future.result()
+                    self.sd_status.set("Bereit")
+                    self.status.set("SD-Operation abgeschlossen")
+                except (ImportError, OSError, RuntimeError, ValueError) as exc:
+                    error = exc
+                    self.sd_status.set(str(exc))
+                    self.status.set(str(exc))
+                if done is not None:
+                    done(result, error)
+                if self.view == "SD-Karte":
+                    self.sd_page.update_buttons()
+            elif self.usb_busy:
                 self.usb_busy = False
                 if hasattr(self, "upload_button") and self.upload_button.winfo_exists():
                     self.upload_button.configure(state="normal")
                 try:
                     self.status.set(future.result())
+                except InternalMacroCapacityError as exc:
+                    self.status.set(str(exc))
+                    self.migrate_sd_library(reason=str(exc))
                 except (ImportError, OSError, RuntimeError, ValueError) as exc:
                     self.status.set("Übertragung fehlgeschlagen")
                     messagebox.showerror(self.upload_title, str(exc), parent=self.root)
@@ -599,7 +797,7 @@ class App:
         if self.view == "Belegung":
             self.update_key_highlights(now)
         if self.usb_future is None:
-            self.usb_future = self.usb_worker.submit(self.usb.poll, colors,
+            self.usb_future = self.usb_worker.submit(self.usb.poll, colors, preview_layer=self.layer,
                                                      reconnect=self.usb_refresh)
             self.usb_refresh = False
         self.animation_tick = self.root.after(40, self.animate)
@@ -629,11 +827,15 @@ class App:
                  anchor="w").pack(fill="x")
         self.key_buttons = {}
         matrix = tk.Frame(left, bg=PANEL)
-        matrix.pack(anchor="w", pady=(8, 20))
+        matrix.pack(fill="x", pady=(8, 14))
+        for col in range(4):
+            matrix.grid_columnconfigure(col, weight=1, uniform="keys")
+        for row in range(3):
+            matrix.grid_rowconfigure(row, minsize=76)
         for i, key in enumerate(LAYER_DATA["physical_keys"]):
             name = f"K{i + 1}"
-            btn = tk.Button(matrix, text=name, font=("Segoe UI", 11, "bold"),
-                            width=8, height=2, bd=0, relief="flat",
+            btn = tk.Button(matrix, text=self.key_caption(name), font=("Segoe UI", 9),
+                            width=10, height=4, bd=0, relief="flat", justify="center", wraplength=95,
                             bg=ACCENT if self.selected_key == name else CARD,
                             fg=BG if self.selected_key == name else TEXT,
                             command=lambda target=name: self.select_key(target))
@@ -645,7 +847,7 @@ class App:
         extra = tk.Frame(left, bg=PANEL)
         extra.pack(fill="x")
         for index, name in enumerate((*ROTATION_ACTIONS, "Encoder kurz", *SLIDER_ACTIONS, "K0")):
-            button = tk.Button(extra, text=name, font=("Segoe UI", 9),
+            button = tk.Button(extra, text=self.key_caption(name), font=("Segoe UI", 9), wraplength=120,
                                bg=ACCENT if self.selected_key == name else CARD,
                                fg=BG if self.selected_key == name else TEXT,
                                relief="flat", padx=5, pady=9,
@@ -659,15 +861,35 @@ class App:
             right, text="Belegung speichern & aktivieren", command=self.upload_keys,
             state="disabled" if self.usb_busy else "normal")
         self.upload_button.pack(fill="x", pady=(0, 9))
-        self.key_panel = tk.Frame(right, bg=PANEL)
-        self.key_panel.pack(fill="both", expand=True)
+        self.key_scroll = ScrollFrame(right)
+        self.key_scroll.pack(fill="both", expand=True)
+        self.key_panel = self.key_scroll.body
         self.update_key_panel()
         self.update_key_highlights(time.monotonic() - self.started)
+
+    def key_caption(self, key):
+        mode, rows = key_display_state(self.project, self.layer, key)
+        shown = [(g, label) for g, label in rows if label != NO_ACTION]
+        if not shown:
+            return key + "\n" + NO_ACTION
+        lines = []
+        for g, label in shown[:3]:
+            prefix = "" if mode == "Direkt" and len(rows) == 1 else g + ": "
+            short = label.replace("Layer: ", "> ")
+            lines.append(prefix + (short if len(short) <= 13 else short[:12] + "..."))
+        if len(shown) > 3:
+            lines[-1] += " +"
+        return key + "\n" + "\n".join(lines)
+
+    def refresh_key_captions(self):
+        for key, button in self.key_buttons.items():
+            button.configure(text=self.key_caption(key))
 
     def select_key(self, key):
         self.selected_key = key
         self.selected_gesture = GESTURES[0]
-        self.build_page()
+        self.update_key_panel()
+        self.update_key_highlights(time.monotonic() - self.started)
 
     def update_key_panel(self):
         body = self.key_panel
@@ -675,6 +897,27 @@ class App:
             child.destroy()
         key = self.selected_key
         self.frame_header(body, key)
+        display_mode, display_rows = key_display_state(self.project, self.layer, key)
+        fixed = fixed_key_code(self.layer, key)
+        if fixed and display_mode == "Tap Dance" and self.selected_gesture == GESTURES[0]:
+            self.selected_gesture = GESTURES[1]
+        self.text(body, "Belegung - " + display_mode, color=ACCENT, bold=True).pack(anchor="w", pady=(3, 5))
+        overview = tk.Frame(body, bg=PANEL)
+        overview.pack(fill="x", pady=(0, 9))
+        overview.grid_columnconfigure(1, weight=1)
+        for i, (gesture, label) in enumerate(display_rows):
+            caption = f"Schritt {i+1}" if display_mode == "Durchschalten" else gesture
+            editable = (gesture in GESTURES and not locked_key(self.layer, key, gesture)
+                        and (not fixed or display_mode == "Tap Dance"))
+            if editable:
+                tk.Button(overview, text=caption, width=9, bd=0, bg=ACCENT if gesture == self.selected_gesture else CARD,
+                          fg=BG if gesture == self.selected_gesture else TEXT,
+                          command=lambda g=gesture: self.select_gesture(g)).grid(row=i, column=0, sticky="ew", padx=(0, 7), pady=2)
+            else:
+                tk.Label(overview, text=caption, bg=PANEL, fg=MUTED, anchor="w").grid(row=i, column=0, sticky="w")
+            tk.Label(overview, text=label, bg=PANEL, fg=TEXT, anchor="w", justify="left",
+                     wraplength=240).grid(row=i, column=1, sticky="w", pady=2)
+        self.key_scroll.bind_contents()
         if key == "K0":
             for name, action in PROTECTED.items():
                 if name.startswith("K0"):
@@ -688,47 +931,42 @@ class App:
                       color=ACCENT).pack(anchor="w", pady=8)
         if key in KEY_NAMES:
             index = int(key[1:]) - 1
-            source = LAYER_DATA["layers"][self.layer]["keys"][index]["tap"]
+            source = display_rows[0][1] if fixed else LAYER_DATA["layers"][self.layer]["keys"][index]["tap"]
             self.text(body, f"Werkseinstellung: {source}",
                       color=MUTED, wrap=320).pack(anchor="w", pady=(8, 15))
-            if locked_key(self.layer, key):
-                self.text(body, "Diese Taste ist auf diesem Layer fest belegt.",
-                          color=ACCENT).pack(anchor="w")
-                return
+            if fixed:
+                self.text(body, "Die Grundfunktion ist fest. Zusatzgesten gelten bei alleiniger "
+                          "Betätigung am OmniPad. Halten löst beim Loslassen aus.",
+                          color=ACCENT, size=9, wrap=315).pack(anchor="w", pady=(0, 8))
         target = self.edit_target()
         slots = target["actions"].get(key, {})
         gestures = GESTURES[:1]
         mode = "Direkt"
         if key in KEY_NAMES:
             self.text(body, "Tastenmodus", color=MUTED, size=10).pack(anchor="w")
-            mode = target.get("key_modes", {}).get(key, inferred_mode(slots))
-            mode_picker = ttk.Combobox(body, values=KEY_MODES, state="readonly")
+            mode = display_mode
+            mode_picker = ttk.Combobox(body, values=KEY_MODES[:2] if fixed else KEY_MODES, state="readonly")
             mode_picker.set(mode)
             mode_picker.pack(fill="x", pady=(3, 10))
             mode_picker.bind("<<ComboboxSelected>>", lambda _: self.change_key_mode(mode_picker.get()))
             gestures = GESTURES[:(1, 5, 4)[KEY_MODES.index(mode)]]
         if self.selected_gesture not in gestures:
-            self.selected_gesture = "1×"
-        if len(gestures) > 1:
+            self.selected_gesture = GESTURES[0]
+        if locked_key(self.layer, key, self.selected_gesture):
+            self.key_scroll.bind_contents()
+            return
+        if len(gestures) > 1 and not fixed:
             hint = ("Je Druck der nächste belegte Schritt." if mode == "Durchschalten" else
                     "Eine eigene Aktion für jede Anzahl von Tipps oder für Halten.")
             self.text(body, hint, color=MUTED, size=9).pack(anchor="w")
-            gesture = tk.Frame(body, bg=PANEL)
-            gesture.pack(fill="x", pady=(5, 13))
-            for index, g in enumerate(gestures):
-                tk.Button(gesture, text=f"Schritt {index + 1}" if mode == "Durchschalten" else g,
-                          font=("Segoe UI", 10), bd=0,
-                          bg=ACCENT if self.selected_gesture == g else CARD,
-                          fg=BG if self.selected_gesture == g else TEXT,
-                          padx=9, pady=8, command=lambda v=g: self.select_gesture(v)).pack(
-                              side="left", padx=(0, 3))
         current = slots.get(self.selected_gesture, LEGACY_EMPTY)
         if current == LEGACY_EMPTY:
-            current = DEFAULT_ACTION if self.selected_gesture == "1×" and mode != "Durchschalten" else NO_ACTION
+            current = (DEFAULT_ACTION if dict(display_rows).get(self.selected_gesture, NO_ACTION) != NO_ACTION
+                       else NO_ACTION)
         self.action_options = {name: name for name in BUILTINS}
         categories = {"Tasten": (*LETTERS, *NUMBERS, *FUNCTIONS, *NAVIGATION),
                       "Medien": tuple(MEDIA), "Shortcuts": tuple(SHORTCUTS), "Maus": tuple(MOUSE),
-                      "Makros": [], "Text-Snippets": []}
+                      "Layerwechsel": tuple(LAYER_ACTIONS), "Makros": [], "Text-Snippets": []}
         for index, entry in enumerate(self.project.get("library", []), 1):
             category = "Text-Snippets" if entry["kind"] == "text" else "Makros"
             display = f"{index}. {entry['name']}"
@@ -748,11 +986,20 @@ class App:
         action_category.bind("<<ComboboxSelected>>", filter_choices)
         picker.pack(fill="x")
         picker.bind("<<ComboboxSelected>>", self.write_action)
+        self.key_scroll.bind_contents()
 
     def change_key_mode(self, mode):
-        self.edit_target().setdefault("key_modes", {})[self.selected_key] = mode
+        target = self.edit_target()
+        old_mode, old_rows = key_display_state(self.project, self.layer, self.selected_key)
+        slots = target["actions"].setdefault(self.selected_key, {})
+        if self.selected_key not in target.get("key_modes", {}) and all(v == LEGACY_EMPTY for v in slots.values()):
+            for gesture, label in old_rows:
+                if label != NO_ACTION:
+                    slots[gesture] = DEFAULT_ACTION
+        target.setdefault("key_modes", {})[self.selected_key] = mode
         self.selected_gesture = GESTURES[0]
         self.mark_changed()
+        self.refresh_key_captions()
         self.update_key_panel()
 
     def select_gesture(self, gesture):
@@ -761,11 +1008,20 @@ class App:
 
     def write_action(self, _event=None):
         key = self.selected_key
-        if locked_key(self.layer, key):
+        if locked_key(self.layer, key, self.selected_gesture):
             return
-        self.edit_target()["actions"].setdefault(key, {})[self.selected_gesture] = (
-            self.action_options[self.key_action.get()])
+        target = self.edit_target()
+        slots = target["actions"].setdefault(key, {})
+        if key in KEY_NAMES and key not in target.get("key_modes", {}) and all(v == LEGACY_EMPTY for v in slots.values()):
+            mode, rows = key_display_state(self.project, self.layer, key)
+            target.setdefault("key_modes", {})[key] = mode
+            for gesture, label in rows:
+                if label != NO_ACTION:
+                    slots[gesture] = DEFAULT_ACTION
+        slots[self.selected_gesture] = self.action_options[self.key_action.get()]
         self.mark_changed()
+        self.refresh_key_captions()
+        self.update_key_panel()
 
     def build_library_page(self):
         panel = self.card(self.content)
@@ -777,15 +1033,27 @@ class App:
         for text, command in (
             ("Text-Snippet anlegen", lambda: self.edit_library_entry("text")),
             ("Makro aufnehmen", lambda: self.edit_library_entry("macro")),
+            ("Textdatei als Snippet", self.import_text_snippet),
             ("Bearbeiten", self.edit_library_entry),
             ("Löschen", self.delete_library_entry),
         ):
             ttk.Button(tools, text=text, command=command).pack(side="left", padx=(0, 6))
+        storage = tk.Frame(panel, bg=PANEL)
+        storage.pack(fill="x", pady=(0, 10))
+        ttk.Button(storage, text="Auf SD sichern", command=self.sync_sd_library).pack(side="left", padx=(0, 6))
+        ttk.Button(storage, text="Vorhandene Einträge auf SD migrieren",
+                   command=self.migrate_sd_library).pack(side="left", padx=(0, 6))
+        self.library_cancel_button = ttk.Button(storage, text="SD-Transfer abbrechen", command=self.cancel_sd_job)
+        self.library_cancel_button.pack(side="left")
+        self.update_sd_cancel_button()
+        ttk.Label(panel, textvariable=self.sd_status, wraplength=700).pack(anchor="w", pady=(0, 8))
         rows = tk.Frame(panel, bg=PANEL)
         rows.pack(fill="both", expand=True)
-        self.library_list = ttk.Treeview(rows, columns=("kind",), selectmode="browse")
+        self.library_list = ttk.Treeview(rows, columns=("kind", "storage"), selectmode="browse")
         self.library_list.heading("#0", text="Name")
         self.library_list.heading("kind", text="Typ")
+        self.library_list.heading("storage", text="Speicherziel")
+        self.library_list.column("storage", width=115, stretch=False)
         self.library_list.column("kind", width=160, stretch=False)
         scrollbar = ttk.Scrollbar(rows, command=self.library_list.yview)
         self.library_list.configure(yscrollcommand=scrollbar.set)
@@ -793,10 +1061,81 @@ class App:
         scrollbar.pack(side="right", fill="y")
         for entry in self.project.get("library", []):
             self.library_list.insert("", "end", iid=entry["id"], text=entry["name"],
-                                     values=("Text-Snippet" if entry["kind"] == "text" else "Makro",))
+                                     values=("Text-Snippet" if entry["kind"] == "text" else "Makro",
+                                             "SD-Karte" if entry.get("storage") == "sd" else "Intern"))
         if self.selected_entry and self.library_list.exists(self.selected_entry):
             self.library_list.selection_set(self.selected_entry)
         self.library_list.bind("<Double-Button-1>", lambda _: self.edit_library_entry())
+
+    def import_text_snippet(self):
+        filename = filedialog.askopenfilename(parent=self.root, filetypes=[("Textdateien", "*.txt"), ("Alle", "*.*")])
+        if not filename:
+            return
+        path = Path(filename)
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Textdatei", str(exc), parent=self.root)
+            return
+        entry = {"id": uuid4().hex, "name": path.stem, "kind": "text", "text": text, "storage": "sd"}
+        LibraryEditor(self, "text", self.store_library_entry, entry)
+
+    def restore_sd_entry(self, project, entry):
+        if self.project is not project:
+            self.sd_status.set("Das Projekt wurde gewechselt. Bitte den Eintrag erneut übernehmen.")
+            return
+        existing = next((item for item in project.get("library", []) if item["id"] == entry["id"]), None)
+        if existing is not None and existing != entry:
+            entry["id"] = uuid4().hex
+        self.store_library_entry(entry)
+        self.sd_status.set(f"„{entry['name']}“ ist in der Snippetbibliothek verfügbar.")
+
+    def sync_sd_library(self):
+        entries = [copy.deepcopy(entry) for entry in self.project.get("library", []) if entry.get("storage") == "sd"]
+        if not entries:
+            self.sd_status.set("Markiere zuerst einen Bibliothekseintrag zum Speichern auf SD.")
+            return
+
+        def done(count, error):
+            if not error:
+                self.sd_status.set(f"{count} Einträge auf SD gesichert.")
+
+        self.start_sd_job("Bibliothek wird auf SD gesichert",
+                          lambda usb, cancel: usb.sync_sd_library(entries, cancel), done, cancellable=True)
+
+    def migrate_sd_library(self, *, reason=None):
+        question = ("Die Bibliothek und gespeicherte Pad-Makros auf SD kopieren und "
+                    "die Tastenbelegung entsprechend aktualisieren? Die lokalen Einträge "
+                    "und die internen Makrodaten bleiben erhalten.")
+        if reason:
+            question = f"{reason}\n\n{question}"
+        if self.usb_busy or not messagebox.askyesno(
+            "Auf SD migrieren", question, default="yes" if reason else "no", parent=self.root,
+        ):
+            return
+        original = self.project
+        snapshot = copy.deepcopy(original)
+        migrated = copy.deepcopy(original)
+        for entry in migrated.get("library", []):
+            entry["storage"] = "sd"
+
+        def done(result, error):
+            if error:
+                messagebox.showerror("Auf SD migrieren", str(error), parent=self.root)
+                return
+            if self.project is original and original.get("library") == snapshot.get("library"):
+                original["library"] = migrated.get("library", [])
+                self.mark_changed()
+                if self.view == "Snippets & Makros":
+                    self.build_page()
+                self.status.set(result)
+                self.sd_status.set("Migration abgeschlossen. Projekt lokal speichern.")
+            else:
+                self.sd_status.set("Das Pad wurde aktualisiert. Die geänderte lokale Bibliothek ist erhalten.")
+
+        self.start_sd_job("Einträge werden auf SD migriert", lambda usb, cancel:
+                          usb.upload_assignments(migrated, migrate_sd=True, cancel=cancel),
+                          done, cancellable=True)
 
     def get_library_entry(self):
         selected = self.library_list.selection()

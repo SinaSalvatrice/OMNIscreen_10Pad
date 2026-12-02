@@ -6,7 +6,8 @@
 #define SPI_DRIVER SPID0
 #define SPI_SCK_PIN GP2
 #define SPI_MOSI_PIN GP3
-#define SPI_MISO_PIN NO_PIN
+#define SPI_MISO_PIN GP20
+#define CC_SD_CS_PIN GP1
 
 // 1 = hardware SPI0, 0 = proven software-GPIO implementation.
 #define ICST_USE_HW_SPI 1
@@ -20,7 +21,7 @@
 // Keep the legacy 17-byte marker so the old Frame configuration migrates.
 #define EECONFIG_USER_DATA_VERSION 17
 #define VIA_FIRMWARE_VERSION 9
-#define DYNAMIC_KEYMAP_LAYER_COUNT 8
+#define DYNAMIC_KEYMAP_LAYER_COUNT 9
 // Legacy VIA data occupies the first 4 KiB; editor profiles use two verified slots.
 #define WEAR_LEVELING_LOGICAL_SIZE 16384
 #define WEAR_LEVELING_BACKING_SIZE 32768

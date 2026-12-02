@@ -14,7 +14,14 @@
 
 Du stellst die Animation für Matrix und Rahmen getrennt ein. Farbe A und B können fest bleiben, zeitlich wechseln oder als Regenbogen über die LEDs laufen.
 
-Bei **Reaktion aktiv** startet die eingestellte Animation nach einer Eingabe in der zugehörigen Zone und stoppt nach der eingestellten Dauer. Tasten, Encoder, Regler und Zusatzbutton haben feste Zonen. Ein Layerwechsel startet Displayzone und Rahmen. Das Farbprofil gilt für den gesamten Layer und verwendet bei einer oder zwei Farben die eingestellten Farben der jeweiligen Grundanimation.
+Bei **Reaktion aktiv** startet die eingestellte Animation nach einer Eingabe und stoppt nach der eingestellten Reaktionsdauer. Der **Geschwindigkeitsregler gilt auch im reaktiven Modus**; die Reaktionsdauer beschleunigt die Animation nicht.
+
+Unter **Reaktion & Trigger → Reaktionsbereich** stehen zwei Modi zur Auswahl:
+
+- **Zonenreaktion** (Standard): Nur die auslösende Matrix-Unterzone reagiert – Tasten, Encoder, Regler, K0/Zusatzbutton oder Display beim Layerwechsel.
+- **Gesamtreaktion**: Ein passender Trigger startet eine gemeinsame Matrix-Animation. Beim Effekt **Verlauf** nutzen Grundanimation und Gesamtreaktion die ersten 20 LEDs der Matrix-Kette. Die letzten zehn sind vom Modul verdeckt.
+
+Die 43 Frame-LEDs lassen sich unabhängig konfigurieren und reagieren in beiden Varianten gemeinsam. Die Auswahl gilt pro Layer und für Matrix/Frame getrennt, bleibt beim lokalen Speichern erhalten und wird im aktuellen MZ04-LED-Protokoll zum Pad übertragen. Das Farbprofil verwendet bei einer oder zwei Farben die Farben der jeweiligen Grundanimation.
 
 ## Licht direkt am Pad
 
@@ -35,7 +42,22 @@ Die neue Firmware wird über `C:\GitHub\OMNIscreen_10Pad\build\OmniPad.uf2` gefl
 
 ## Belegung und Bibliothek aufs Pad
 
-Unter **Snippets & Makros** legst du einen Textbaustein an oder nimmst eine Tastensequenz auf. Unter **Belegung** stehen beide Typen als Aktionen zur Verfügung. **Belegung auf Pad speichern** überträgt die Zuordnungen und die damit verknüpften Einträge. Aktiviere am Pad **Settings → Config Source → App Profile**. Text-Snippets verwenden die deutsche Tastaturbelegung. Das Pad bietet 16 gemeinsame Makro-/Snippetplätze und insgesamt 1152 Byte für die Eingabesequenzen.
+Unter **Snippets & Makros** legst du einen Textbaustein an oder nimmst eine Tastensequenz auf. Unter **Belegung** stehen beide Typen als Aktionen zur Verfügung. **Belegung auf Pad speichern** überträgt die Zuordnungen und die damit verknüpften Einträge. Aktiviere am Pad **Settings → Config Source → App Profile**. Text-Snippets verwenden die deutsche Tastaturbelegung. Der interne Speicher bietet 16 gemeinsame Plätze und insgesamt 1152 Byte. SD-Einträge werden beim Abspielen von der Karte gelesen und nutzen diesen internen Platz nicht.
+
+Auf fest belegten K5/K9/K10 kannst du im Tastenmodus **Tap Dance** für 2×, 3×, 4× und **Halten** eigene Aktionen hinzufügen. Die Grundfunktion reagiert wie gewohnt auf Tastenkombinationen am Pad. Eine eigene Halteaktion wird beim Loslassen ausgelöst, wenn die Taste am Pad allein betätigt wurde.
+
+## SD-Karte
+
+**USB-Massenspeichermodus.** Auf dem normalen Layer-Bildschirm K0 gedrückt halten, K10 dazunehmen und beide Tasten zwei Sekunden halten. Das Display wechselt auf **Massenspeicher**. Windows erkennt die SD-Karte als Laufwerk. Währenddessen pausieren die Tastatur und OmniPad Next.
+
+Zum Beenden das Laufwerk unter Windows auswerfen. Bei einem an das Pad gemeldeten Auswurf kehrt es nach Abschluss der Schreibvorgänge in den Tastaturmodus zurück. Falls Windows nur die Verbindung freigibt, kannst du das Pad nach der Windows-Bestätigung abziehen und wieder anschließen.
+
+Unter **SD-Karte** kannst du Kapazität, Belegung und Dateisystem sehen, Ordner anlegen und Dateien importieren, exportieren oder löschen. Die FAT32-Formatierung erfordert eine Sicherheitsabfrage und löscht die eingelegte Karte. Für eine bestehende Belegung muss dieselbe Karte mit demselben Dateisystem eingelegt bleiben.
+
+Im Snippet- oder Makroeditor bestimmt **Auf SD-Karte speichern** das Speicherziel. **Auf SD sichern** kopiert die ausgewählten SD-Einträge der Projektbibliothek mit Quelltext. **Belegung speichern & aktivieren** überträgt referenzierte Dateien und deren Zuordnungen. Der Ordner **OMNIPAD** enthält die verwendeten Dateien. Eine solche Datei lässt sich in der SD-Ansicht exportieren oder zurück in die Bibliothek übernehmen.
+
+**Vorhandene Einträge auf SD migrieren** kopiert die Projektbibliothek und die in einem vorhandenen App-Profil gespeicherten Makros. Die Tastenbelegungen wechseln erst nach dem vollständigen Kopieren auf SD. Die internen Makrodaten und die lokale Bibliothek bleiben erhalten.
+
 
 ## Grenzen und Sicherheit
 

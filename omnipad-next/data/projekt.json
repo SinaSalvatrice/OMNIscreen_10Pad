@@ -1,6 +1,6 @@
 {
   "schema": "omnipad-next-v1",
-  "active_layer": 1,
+  "active_layer": 6,
   "layers": [
     {
       "id": "CCSTUDIO",
@@ -8,13 +8,15 @@
       "groups": {
         "matrix": {
           "enabled": true,
-          "animation": "Wellenlauf",
+          "animation": "Glitzern",
           "color_a": "#55A69D",
           "color_b": "#283A53",
-          "brightness": 48,
-          "speed": 30,
+          "brightness": 30,
+          "speed": 9,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -23,7 +25,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Farbwechsel",
+          "color_a_brightness": 0,
+          "color_b_brightness": 100
         },
         "keys": {
           "enabled": true,
@@ -127,22 +133,26 @@
         },
         "frame": {
           "enabled": true,
-          "animation": "Statisch",
+          "animation": "Pingpong",
           "color_a": "#C28B60",
           "color_b": "#624C80",
           "brightness": 48,
-          "speed": 30,
+          "speed": 7,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
             "enabled": false,
-            "triggers": [
-              "Tastendruck"
-            ],
+            "triggers": [],
             "effect": "Lichtimpuls",
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Farbwechsel",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 0
         }
       },
       "led_overrides": {},
@@ -191,7 +201,7 @@
         },
         "K7": {
           "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "2×": "Layer: NUMBERS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -204,15 +214,15 @@
           "Halten": "Unbelegt"
         },
         "K9": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Layer: DEFAULT",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
         },
         "K10": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Layer: SETTINGS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -232,6 +242,11 @@
         "Zusatzbutton": {
           "1×": "Unbelegt"
         }
+      },
+      "key_modes": {
+        "K7": "Tap Dance",
+        "K9": "Tap Dance",
+        "K10": "Tap Dance"
       }
     },
     {
@@ -240,22 +255,33 @@
       "groups": {
         "matrix": {
           "enabled": true,
-          "animation": "Wellenlauf",
+          "animation": "Pingpong",
           "color_a": "#55A69D",
           "color_b": "#283A53",
-          "brightness": 48,
-          "speed": 30,
+          "brightness": 43,
+          "speed": 12,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
             "enabled": false,
             "triggers": [
-              "Tastendruck"
+              "Tastendruck",
+              "Encoder drehen",
+              "Encoder drücken",
+              "Regler bewegen",
+              "Zusatzbutton",
+              "Layerwechsel"
             ],
             "effect": "Lichtimpuls",
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Regenbogen",
+          "color_b_mode": "Farbwechsel",
+          "color_a_brightness": 100,
+          "color_b_brightness": 0
         },
         "keys": {
           "enabled": true,
@@ -359,39 +385,50 @@
         },
         "frame": {
           "enabled": true,
-          "animation": "Statisch",
+          "animation": "Glitzern",
           "color_a": "#C28B60",
           "color_b": "#624C80",
-          "brightness": 48,
-          "speed": 30,
+          "brightness": 44,
+          "speed": 10,
           "reverse": false,
           "reactive": {
-            "enabled": false,
+            "palette": "Zwei Farben",
+            "scope": "Gesamtreaktion",
+            "enabled": true,
             "triggers": [
-              "Tastendruck"
+              "Tastendruck",
+              "Encoder drehen",
+              "Encoder drücken",
+              "Regler bewegen",
+              "Zusatzbutton",
+              "Layerwechsel"
             ],
             "effect": "Lichtimpuls",
             "color": "#FFE7A8",
             "blend": "Überlagern",
-            "duration": 400
-          }
+            "duration": 594
+          },
+          "color_a_mode": "Regenbogen",
+          "color_b_mode": "Regenbogen",
+          "color_a_brightness": 0,
+          "color_b_brightness": 100
         }
       },
       "led_overrides": {},
       "actions": {
         "K1": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Werkseinstellung",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
-          "Halten": "Unbelegt"
+          "Halten": "Werkseinstellung"
         },
         "K2": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Werkseinstellung",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
-          "Halten": "Unbelegt"
+          "Halten": "Werkseinstellung"
         },
         "K3": {
           "1×": "Unbelegt",
@@ -423,7 +460,7 @@
         },
         "K7": {
           "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "2×": "Layer: NUMBERS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -443,8 +480,8 @@
           "Halten": "Unbelegt"
         },
         "K10": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Layer: SETTINGS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -464,6 +501,12 @@
         "Zusatzbutton": {
           "1×": "Unbelegt"
         }
+      },
+      "key_modes": {
+        "K7": "Tap Dance",
+        "K2": "Tap Dance",
+        "K1": "Direkt",
+        "K10": "Tap Dance"
       }
     },
     {
@@ -479,6 +522,8 @@
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -487,7 +532,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         },
         "keys": {
           "enabled": true,
@@ -598,6 +647,8 @@
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -606,24 +657,28 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         }
       },
       "led_overrides": {},
       "actions": {
         "K1": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Fenster wechseln",
+          "2×": "Layer: DEFAULT",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
         },
         "K2": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Layer: DEFAULT",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
-          "Halten": "Unbelegt"
+          "Halten": "Werkseinstellung"
         },
         "K3": {
           "1×": "Unbelegt",
@@ -655,7 +710,7 @@
         },
         "K7": {
           "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "2×": "Layer: NUMBERS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -675,8 +730,8 @@
           "Halten": "Unbelegt"
         },
         "K10": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Layer: SETTINGS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -696,6 +751,12 @@
         "Zusatzbutton": {
           "1×": "Unbelegt"
         }
+      },
+      "key_modes": {
+        "K7": "Tap Dance",
+        "K1": "Tap Dance",
+        "K2": "Tap Dance",
+        "K10": "Tap Dance"
       }
     },
     {
@@ -711,6 +772,8 @@
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -719,7 +782,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         },
         "keys": {
           "enabled": true,
@@ -830,6 +897,8 @@
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -838,7 +907,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         }
       },
       "led_overrides": {},
@@ -858,11 +931,11 @@
           "Halten": "Unbelegt"
         },
         "K3": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Layer: DEFAULT",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
-          "Halten": "Unbelegt"
+          "Halten": "Werkseinstellung"
         },
         "K4": {
           "1×": "Unbelegt",
@@ -887,7 +960,7 @@
         },
         "K7": {
           "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "2×": "Layer: NUMBERS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -900,14 +973,14 @@
           "Halten": "Unbelegt"
         },
         "K9": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Layer: CCSTUDIO",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
         },
         "K10": {
-          "1×": "Unbelegt",
+          "1×": "Layer: SETTINGS",
           "2×": "Unbelegt",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
@@ -928,6 +1001,12 @@
         "Zusatzbutton": {
           "1×": "Unbelegt"
         }
+      },
+      "key_modes": {
+        "K7": "Tap Dance",
+        "K3": "Tap Dance",
+        "K9": "Tap Dance",
+        "K10": "Tap Dance"
       }
     },
     {
@@ -943,6 +1022,8 @@
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -951,7 +1032,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         },
         "keys": {
           "enabled": true,
@@ -1062,6 +1147,8 @@
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -1070,7 +1157,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         }
       },
       "led_overrides": {},
@@ -1097,11 +1188,11 @@
           "Halten": "Unbelegt"
         },
         "K4": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Layer: DEFAULT",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
-          "Halten": "Unbelegt"
+          "Halten": "Werkseinstellung"
         },
         "K5": {
           "1×": "Unbelegt",
@@ -1119,7 +1210,7 @@
         },
         "K7": {
           "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "2×": "Layer: NUMBERS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -1139,8 +1230,8 @@
           "Halten": "Unbelegt"
         },
         "K10": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Werkseinstellung",
+          "2×": "Layer: SETTINGS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -1160,6 +1251,11 @@
         "Zusatzbutton": {
           "1×": "Unbelegt"
         }
+      },
+      "key_modes": {
+        "K7": "Tap Dance",
+        "K4": "Tap Dance",
+        "K10": "Tap Dance"
       }
     },
     {
@@ -1168,13 +1264,15 @@
       "groups": {
         "matrix": {
           "enabled": true,
-          "animation": "Wellenlauf",
-          "color_a": "#55A69D",
-          "color_b": "#283A53",
-          "brightness": 48,
-          "speed": 30,
+          "animation": "Pingpong",
+          "color_a": "#FFFF00",
+          "color_b": "#FF8000",
+          "brightness": 59,
+          "speed": 13,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -1183,7 +1281,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 52,
+          "color_b_brightness": 41
         },
         "keys": {
           "enabled": true,
@@ -1287,13 +1389,15 @@
         },
         "frame": {
           "enabled": true,
-          "animation": "Statisch",
-          "color_a": "#C28B60",
+          "animation": "Atmen",
+          "color_a": "#FFFF00",
           "color_b": "#624C80",
           "brightness": 48,
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -1302,35 +1406,39 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         }
       },
       "led_overrides": {},
       "actions": {
         "K1": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "library:dd76a7671689407da936bfdffdfb4aec",
+          "2×": "Layer: DEFAULT",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
         },
         "K2": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "library:56d16735b5134b72a61e6589984c49ef",
+          "2×": "Layer: NAV",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
         },
         "K3": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "library:554fa250c6b74aabb3c007101ea3712a",
+          "2×": "Layer: TEXT",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
         },
         "K4": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "library:d7a6ff6fa0604cabb1fac6fceb0c729c",
+          "2×": "Layer: SHORTCUT",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -1351,14 +1459,14 @@
         },
         "K7": {
           "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "2×": "Layer: NUMBERS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
         },
         "K8": {
           "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "2×": "Layer: DEFAULT",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -1371,7 +1479,7 @@
           "Halten": "Unbelegt"
         },
         "K10": {
-          "1×": "Unbelegt",
+          "1×": "Layer: SETTINGS",
           "2×": "Unbelegt",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
@@ -1392,6 +1500,15 @@
         "Zusatzbutton": {
           "1×": "Unbelegt"
         }
+      },
+      "key_modes": {
+        "K7": "Tap Dance",
+        "K4": "Tap Dance",
+        "K2": "Tap Dance",
+        "K1": "Tap Dance",
+        "K3": "Tap Dance",
+        "K8": "Tap Dance",
+        "K10": "Tap Dance"
       }
     },
     {
@@ -1407,6 +1524,8 @@
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -1415,7 +1534,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         },
         "keys": {
           "enabled": true,
@@ -1526,6 +1649,8 @@
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -1534,7 +1659,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         }
       },
       "led_overrides": {},
@@ -1583,7 +1712,7 @@
         },
         "K7": {
           "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "2×": "Layer: NUMBERS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -1597,14 +1726,14 @@
         },
         "K9": {
           "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "2×": "Layer: CCSTUDIO",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
         },
         "K10": {
-          "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "1×": "Layer: DEFAULT",
+          "2×": "Layer: SETTINGS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -1624,6 +1753,11 @@
         "Zusatzbutton": {
           "1×": "Unbelegt"
         }
+      },
+      "key_modes": {
+        "K7": "Tap Dance",
+        "K9": "Tap Dance",
+        "K10": "Tap Dance"
       }
     },
     {
@@ -1639,6 +1773,8 @@
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -1647,7 +1783,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         },
         "keys": {
           "enabled": true,
@@ -1758,6 +1898,8 @@
           "speed": 30,
           "reverse": false,
           "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
             "enabled": false,
             "triggers": [
               "Tastendruck"
@@ -1766,7 +1908,11 @@
             "color": "#FFE7A8",
             "blend": "Überlagern",
             "duration": 400
-          }
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
         }
       },
       "led_overrides": {},
@@ -1815,7 +1961,7 @@
         },
         "K7": {
           "1×": "Unbelegt",
-          "2×": "Unbelegt",
+          "2×": "Layer: NUMBERS",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
           "Halten": "Unbelegt"
@@ -1835,7 +1981,290 @@
           "Halten": "Unbelegt"
         },
         "K10": {
+          "1×": "Werkseinstellung",
+          "2×": "Layer: SETTINGS",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "Encoder links": {
+          "1×": "Unbelegt"
+        },
+        "Encoder rechts": {
+          "1×": "Unbelegt"
+        },
+        "Encoder kurz": {
+          "1×": "Unbelegt"
+        },
+        "Regler": {
+          "1×": "Unbelegt"
+        },
+        "Zusatzbutton": {
+          "1×": "Unbelegt"
+        }
+      },
+      "key_modes": {
+        "K7": "Tap Dance",
+        "K10": "Tap Dance"
+      }
+    },
+    {
+      "id": "NUMBERS",
+      "name": "NUMBERS",
+      "groups": {
+        "matrix": {
+          "enabled": false,
+          "animation": "Doppellauflicht",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 0,
+          "color_b_brightness": 0,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck",
+              "Encoder drehen",
+              "Encoder drücken",
+              "Regler bewegen",
+              "Zusatzbutton",
+              "Layerwechsel"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Farbwechsel",
+          "color_a": "#FF0080",
+          "color_b": "#0000FF",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 39,
+          "color_b_brightness": 35,
+          "brightness": 48,
+          "speed": 13,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
           "1×": "Unbelegt",
+          "2×": "Layer: DEFAULT",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K2": {
+          "1×": "Unbelegt",
+          "2×": "Layer: NAV",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K3": {
+          "1×": "Unbelegt",
+          "2×": "Layer: TEXT",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K4": {
+          "1×": "Unbelegt",
+          "2×": "Layer: SHORTCUT",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K5": {
+          "1×": "Unbelegt",
+          "2×": "Unbelegt",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K6": {
+          "1×": "Unbelegt",
+          "2×": "Layer: MEDIA",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K7": {
+          "1×": "Werkseinstellung",
+          "2×": "Layer: DEFAULT",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K8": {
+          "1×": "Werkseinstellung",
+          "2×": "Layer: MACROS",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K9": {
+          "1×": "Layer: CCSTUDIO",
+          "2×": "Unbelegt",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K10": {
+          "1×": "Layer: SETTINGS",
           "2×": "Unbelegt",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
@@ -1856,6 +2285,17 @@
         "Zusatzbutton": {
           "1×": "Unbelegt"
         }
+      },
+      "key_modes": {
+        "K1": "Tap Dance",
+        "K2": "Tap Dance",
+        "K3": "Tap Dance",
+        "K4": "Tap Dance",
+        "K6": "Tap Dance",
+        "K7": "Tap Dance",
+        "K8": "Tap Dance",
+        "K10": "Tap Dance",
+        "K9": "Tap Dance"
       }
     }
   ],
@@ -1864,5 +2304,81 @@
     "layer-list": "",
     "matrix-tester": "",
     "settings": ""
-  }
+  },
+  "library": [
+    {
+      "id": "dd76a7671689407da936bfdffdfb4aec",
+      "kind": "text",
+      "name": "aufräumen",
+      "text": "RDC: Win11 DeepClean+Audit; Disk/Temp/Cache/Logs/Builds/Deps/Dupes/RAM/CPU/Startup; safe=execute; risk=ask; protect Git/Code/Assets/Configs/Backups; no Debloat/Registry/Reset; Report before/after.",
+      "storage": "sd"
+    },
+    {
+      "id": "56d16735b5134b72a61e6589984c49ef",
+      "kind": "text",
+      "name": "audit",
+      "text": "Studio FullAudit+Fix; Scan>Classify>Refactor; Dupes/Dead/Legacy/Hidden/Missing/UI/UX/A11y/State/Paths/Assets/Render/Masks/Perf; Dedup+Shared+Restore+Complete; 1Feature=1Impl=1SoT=1UIEntry; RootCauseFix; RefCheck; NoFeatureLoss; MaskTypesSeparate; Verify; Report.",
+      "storage": "sd"
+    },
+    {
+      "id": "554fa250c6b74aabb3c007101ea3712a",
+      "kind": "text",
+      "name": "komplettprüfung",
+      "text": "Studio Komplettaudit; Architektur/Funktionen/UI/State/Pfade/Assets/Masken/Leistung pruefen; Duplikate vereinen; Altlasten entfernen; Luecken schliessen; keine Funktionsverluste; Bericht."
+    },
+    {
+      "id": "d7a6ff6fa0604cabb1fac6fceb0c729c",
+      "kind": "text",
+      "name": "Fehlerbehebung",
+      "text": "Fehlerursache finden; gesamte Funktionskette pruefen; Ursache statt Symptome beheben; keine Notloesungen."
+    },
+    {
+      "id": "27f0156282e941a589d7498f956f9594",
+      "kind": "text",
+      "name": "build reparieren",
+      "text": "Buildfehler analysieren; alle Blocker beheben; Windows priorisieren; erneut bauen; keine Fremdaenderungen."
+    },
+    {
+      "id": "a2306ee5066445d68b263a235d7001da",
+      "kind": "text",
+      "name": "fertig stellen",
+      "text": "Unfertige Funktionen/Platzhalter/tote Aktionen finden; vollstaendig implementieren; bestehende Systeme nutzen."
+    },
+    {
+      "id": "633714c7cf3141d6b68df58e5ccbdaff",
+      "kind": "text",
+      "name": "vereinheitlichen",
+      "text": "Alle Module/Editoren vergleichen; Bedienung/Funktionen/Layout vereinheitlichen; gemeinsame Komponenten nutzen."
+    },
+    {
+      "id": "539559a84a1345b59ecd57041ec60e84",
+      "kind": "text",
+      "name": "performance",
+      "text": "RAM/CPU/IO/Cache/Listener/Rebuilds pruefen; Engpaesse beheben; Funktionsumfang erhalten."
+    },
+    {
+      "id": "1f0269046f8c4cc3b7eeb02c43239b2d",
+      "kind": "text",
+      "name": "funktionsleichen",
+      "text": "Toten Code/Altlogik/Duplikate/ungenutzte Komponenten finden; Referenzen pruefen; sicher entfernen."
+    },
+    {
+      "id": "97408e6656c7494791a7300c28f579d4",
+      "kind": "text",
+      "name": "asset system",
+      "text": "Dateipfade/Ordner/Filter/Bildslots pruefen; Pfadlogik zentralisieren; automatische Erkennung/Vorschauen sicherstellen."
+    },
+    {
+      "id": "33102357338a4e569100d74816ac3d17",
+      "kind": "text",
+      "name": "ui prüfung",
+      "text": "UI auf Kontrast/Lesbarkeit/Scrollen/Abschneiden/Bedienbarkeit/Redundanz pruefen und verbessern."
+    },
+    {
+      "id": "9430d76ba51a455895b37a3f9499ceab",
+      "kind": "text",
+      "name": "funktionsprüfung",
+      "text": "Alle Bedienelemente bis zur Speicherung verfolgen; fehlende Verbindungen und fehlerhafte Aktionen reparieren."
+    }
+  ]
 }

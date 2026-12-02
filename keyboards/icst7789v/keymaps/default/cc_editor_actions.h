@@ -28,7 +28,10 @@ static uint16_t omp_macro_timer;
 static bool omp_macro_running;
 static uint16_t omp_macro_held[16];
 static uint8_t omp_macro_held_count;
-static uint8_t omp_macro_queue[8], omp_macro_head, omp_macro_tail;
+static uint16_t omp_macro_queue[8];
+static uint8_t omp_macro_head, omp_macro_tail;
+static bool omp_macro_sd;
+static uint32_t omp_macro_sd_started;
 static uint16_t omp_held_codes[32];
 static uint8_t omp_held_refs[32];
 static uint16_t omp_taps[32];
@@ -110,25 +113,40 @@ static void omp_emit(uint16_t code, bool pressed) {
     process_action(&record, action_for_keycode(code));
 }
 
+static bool omp_macro_code(uint16_t code) {
+    return (code >= QK_MACRO_0 && code <= QK_MACRO_15) ||
+           (code >= CC_SD_FIRST_ACTION && code <= CC_SD_LAST_ACTION);
+}
+
 static void omp_macro_stop(void) {
+    if (omp_macro_sd) cc_sd_play_cancel();
+    omp_macro_sd = false;
     for (uint8_t i = 0; i < omp_macro_held_count; ++i) omp_emit(omp_macro_held[i], false);
     omp_macro_held_count = 0;
     omp_macro_running = false;
 }
 
-static void omp_start_macro(uint8_t index) {
-    if (index >= omp_profile.snippet_count) return;
+static void omp_start_macro(uint16_t code) {
+    bool sd = code >= CC_SD_FIRST_ACTION;
+    uint16_t index = code - QK_MACRO_0;
+    if (sd ? !omp_profile.sd_volume : index >= omp_profile.snippet_count) return;
     if (omp_macro_running) {
         uint8_t next = (omp_macro_tail + 1u) % ARRAY_SIZE(omp_macro_queue);
         if (next != omp_macro_head) {
-            omp_macro_queue[omp_macro_tail] = index;
+            omp_macro_queue[omp_macro_tail] = code;
             omp_macro_tail = next;
         }
         return;
     }
-    const omp_macro_t *macro = &omp_profile.snippets[index];
-    omp_macro_position = macro->start;
-    omp_macro_end = macro->start + macro->length;
+    omp_macro_sd = sd;
+    if (sd) {
+        omp_macro_sd_started = timer_read32();
+        cc_sd_play_start(code, omp_profile.sd_volume);
+    } else {
+        const omp_macro_t *macro = &omp_profile.snippets[index];
+        omp_macro_position = macro->start;
+        omp_macro_end = macro->start + macro->length;
+    }
     omp_macro_timer = timer_read();
     omp_macro_wait = 0;
     omp_macro_running = true;
@@ -136,8 +154,8 @@ static void omp_start_macro(uint8_t index) {
 
 static void omp_tap(uint16_t code) {
     if (code <= KC_TRNS) return;
-    if (code >= QK_MACRO_0 && code <= QK_MACRO_15) {
-        omp_start_macro(code - QK_MACRO_0);
+    if (omp_macro_code(code)) {
+        omp_start_macro(code);
         return;
     }
     uint8_t next = (omp_tap_tail + 1u) % ARRAY_SIZE(omp_taps);
@@ -146,7 +164,10 @@ static void omp_tap(uint16_t code) {
     omp_tap_tail = next;
 }
 
+static void cc_fixed_release_all(void);
+
 static void omp_release_all(void) {
+    cc_fixed_release_all();
     for (uint8_t i = 0; i < OMP_KEYS; ++i) {
         if (omp_keys[i].holding) omp_emit(omp_keys[i].held_code, false);
         memset(&omp_keys[i], 0, sizeof(omp_keys[i]));
@@ -201,7 +222,7 @@ static bool omp_key_event(uint8_t index, bool pressed) {
         if (!cc_home_view) cc_dirty = true;
         if (state->key.mode == 0) {
             uint16_t code = state->key.codes[0];
-            if (code >= QK_MACRO_0 && code <= QK_MACRO_15) omp_tap(code);
+            if (omp_macro_code(code)) omp_tap(code);
             else {
                 state->holding = true;
                 state->held_code = code;
@@ -248,7 +269,7 @@ static void omp_actions_tick(void) {
             s->holding = true;
             s->held_code = s->key.codes[4];
             s->taps = 0;
-            if (s->held_code >= QK_MACRO_0 && s->held_code <= QK_MACRO_15) {
+            if (omp_macro_code(s->held_code)) {
                 omp_tap(s->held_code);
                 s->held_code = KC_NO;
             } else omp_emit(s->held_code, true);
@@ -257,6 +278,11 @@ static void omp_actions_tick(void) {
         } else if (!s->down && s->taps && timer_elapsed(s->released_at) >= s->key.term) {
             omp_finish_dance(index);
         }
+    }
+    if (omp_macro_running && omp_macro_sd) {
+        const uint32_t seen = cc_sd_play_alive_at();
+        if (seen == UINT32_MAX || timer_elapsed32(seen ? seen : omp_macro_sd_started) > 1600u)
+            omp_macro_stop();
     }
     if (omp_tap_active) {
         if (timer_elapsed(omp_tap_timer) < 8) return;
@@ -274,18 +300,36 @@ static void omp_actions_tick(void) {
         return;
     }
     if (!omp_macro_running && omp_macro_head != omp_macro_tail) {
-        uint8_t next = omp_macro_queue[omp_macro_head];
+        uint16_t next = omp_macro_queue[omp_macro_head];
         omp_macro_head = (omp_macro_head + 1u) % ARRAY_SIZE(omp_macro_queue);
         omp_start_macro(next);
     }
     if (!omp_macro_running || timer_elapsed(omp_macro_timer) < omp_macro_wait) return;
-    if (omp_macro_position >= omp_macro_end) {
-        omp_macro_stop();
-        return;
+    uint8_t step[3];
+    if (omp_macro_sd) {
+        int8_t available = cc_sd_play_next(step);
+        if (available < 0) omp_macro_stop();
+        if (available <= 0) return;
+    } else {
+        if (omp_macro_position >= omp_macro_end) {
+            omp_macro_stop();
+            return;
+        }
+        memcpy(step, &omp_profile.macro_pool[omp_macro_position], sizeof(step));
+        omp_macro_position += sizeof(step);
     }
-    const uint8_t *step = &omp_profile.macro_pool[omp_macro_position];
     uint16_t code = step[1] | ((uint16_t)step[2] << 8);
-    omp_macro_position += 3;
+    if (omp_macro_sd) {
+        bool valid = step[0] == 4 ? code > 0 && code <= 60000 :
+            step[0] >= 1 && step[0] <= 3 && code >= 4 && code <= 0x1FFF;
+        bool held = false;
+        for (uint8_t i = 0; i < omp_macro_held_count; ++i) held |= omp_macro_held[i] == code;
+        if (!valid || (step[0] == 2 && (held || omp_macro_held_count == ARRAY_SIZE(omp_macro_held))) ||
+            (step[0] == 3 && !held)) {
+            omp_macro_stop();
+            return;
+        }
+    }
     omp_macro_timer = timer_read();
     omp_macro_wait = 8;
     switch (step[0]) {
@@ -319,17 +363,27 @@ static void omp_layer_changed(void) {
     // Pending multi-taps keep the actions captured on their original layer.
 }
 
+// Median of three consecutive samples rejects isolated ADC spikes.
+static uint16_t omp_slider_median(uint16_t a, uint16_t b, uint16_t c) {
+    if (a > b) { uint16_t tmp = a; a = b; b = tmp; }
+    if (b > c) { uint16_t tmp = b; b = c; c = tmp; }
+    return a > b ? a : b;
+}
+
 static uint16_t omp_slider_filter_adc(uint16_t sample, uint16_t previous) {
     const omp_slider_t *slider = omp_enabled ? &omp_profile.layers[cc_active].slider : NULL;
     const uint16_t minimum = slider ? slider->minimum : 0;
     const uint16_t maximum = slider ? slider->maximum : 1023;
-    const uint16_t band = (maximum - minimum + 99u) / 100u;
+    // 2.5% of calibrated travel (26 counts at full range), at least 4.
+    uint16_t band = (maximum - minimum + 39u) / 40u;
+    if (band < 4u) band = 4u;
+    const uint16_t edge = band / 4u;
+    if (sample <= minimum + edge) sample = minimum;
+    if (sample >= maximum - edge) sample = maximum;
     const uint16_t delta = sample > previous ? sample - previous : previous - sample;
-    // About 1% of the calibrated travel, with at least two ADC counts.
-    // Entering a calibrated endpoint bypasses the band so 0% and 100% remain reachable.
-    if (delta > (band < 2u ? 2u : band) ||
-        (sample <= minimum && previous > minimum) ||
-        (sample >= maximum && previous < maximum)) return sample;
+    if (delta >= band ||
+        (sample == minimum && previous > minimum + edge) ||
+        (sample == maximum && previous < maximum - edge)) return sample;
     return previous;
 }
 
@@ -352,7 +406,8 @@ static void omp_slider_update(int16_t value) {
         return;
     }
     int16_t delta = value - omp_slider_reference;
-    if (!delta || (delta > -(int16_t)slider->deadband && delta < slider->deadband)) return;
+    const uint8_t deadband = slider->deadband < 26u ? 26u : slider->deadband;
+    if (!delta || (delta > -(int16_t)deadband && delta < deadband)) return;
     if (slider->mode >= 2 && slider->mode <= 4) {
         uint8_t brightness = ((uint32_t)value * RGBLIGHT_LIMIT_VAL + 511u) / 1023u;
         if (slider->mode != 3) omp_brightness_override[0] = brightness;

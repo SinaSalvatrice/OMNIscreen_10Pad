@@ -28,6 +28,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [5] = LAYOUT(QK_MACRO_0, QK_MACRO_1, QK_MACRO_2, QK_MACRO_3, KC_NO, QK_MACRO_4, QK_MACRO_5, QK_MACRO_6, KC_NO, KC_NO),
     [6] = LAYOUT(UG_TOGG, UG_HUED, UG_HUEU, KC_NO, KC_NO, UG_VALD, UG_VALU, UG_SPDU, KC_NO, KC_NO),
     [7] = LAYOUT(KC_MUTE, KC_VOLD, KC_VOLU, KC_MSTP, KC_LSFT, KC_MPRV, KC_MNXT, KC_MPLY, KC_LCTL, KC_LALT),
+    [8] = LAYOUT(KC_1, KC_2, KC_3, KC_4, KC_5, KC_6, KC_7, KC_8, KC_9, KC_0),
 };
 
 // VIA-compatible independently editable rotation per layer.
@@ -40,6 +41,7 @@ const uint16_t PROGMEM encoder_map[][NUM_ENCODERS][NUM_DIRECTIONS] = {
     [5] = { ENCODER_CCW_CW(KC_NO, KC_NO) },
     [6] = { ENCODER_CCW_CW(KC_NO, KC_NO) },
     [7] = { ENCODER_CCW_CW(KC_MPRV, KC_MNXT) },
+    [8] = { ENCODER_CCW_CW(MS_WHLU, MS_WHLD) },
 };
 
 #define LCD_SCK   GP2
@@ -186,6 +188,8 @@ static void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t rg
 // Hardware reset and standard ST7789 16-bit initialization.
 // MADCTL=0x60 corresponds to landscape orientation (320x240).
 static void lcd_init(void) {
+    gpio_write_pin_high(CC_SD_CS_PIN);
+    gpio_set_pin_output(CC_SD_CS_PIN);
     gpio_set_pin_output(LCD_BL);
     gpio_write_pin_low(LCD_BL); // QMK heartbeat: visible 1-second backlight OFF phase.
     wait_ms(1000);
@@ -234,5 +238,7 @@ static void lcd_init(void) {
 }
 
 // Layer UI implementation follows hardware SPI bootstrap (known good).
+#include "cc_sd_disk.h"
+#include "cc_sd_storage.h"
 #include "cc_adxl345.h"
 #include "cc_runtime.h"

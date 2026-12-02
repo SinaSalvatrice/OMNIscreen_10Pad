@@ -13,6 +13,10 @@ MACRO_SLOTS = 16
 MACRO_BYTES = 1152
 LEGACY_EMPTY = "Unbelegt"
 
+
+class InternalMacroCapacityError(ValueError):
+    """An assignment exceeds the internal EEPROM macro pool."""
+
 # HID key positions, matching the German layout used by the hardware.
 LETTERS = {letter: 4 + index for index, letter in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")}
 LETTERS["Y"], LETTERS["Z"] = LETTERS["Z"], LETTERS["Y"]
@@ -47,8 +51,10 @@ DISPLAY_SHORTCUTS = {
 }
 MOUSE = {"Linksklick": 0xD1, "Rechtsklick": 0xD2,
          "Mausrad hoch": 0xDA, "Mausrad runter": 0xDB}
+LAYER_ACTIONS = {f"Layer: {name}": 0x5200 + i for i, name in enumerate(
+    ("CCSTUDIO", "DEFAULT", "NAV", "TEXT", "SHORTCUT", "MACROS", "SETTINGS", "MEDIA", "NUMBERS"))}
 BUILTINS = {DEFAULT_ACTION: None, NO_ACTION: 0, **LETTERS, **NUMBERS, **FUNCTIONS,
-            **NAVIGATION, **MEDIA, **SHORTCUTS, **MOUSE}
+            **NAVIGATION, **MEDIA, **SHORTCUTS, **MOUSE, **LAYER_ACTIONS}
 MODIFIERS = {"Control": (224, 228), "Shift": (225, 229), "Alt": (226, 230),
              "Win": (227, 231), "Super": (227, 231), "Meta": (227, 231)}
 KEYSYMS = {
@@ -95,19 +101,55 @@ def german_key(char):
     raise ValueError(f"„{char}“ lässt sich mit dem deutschen Tastaturlayout nicht eingeben.")
 
 
+# Windows interprets Alt + keypad 0nnn as an ANSI/Windows-1252 character.
+# The keypad keys, NOT the number-row keys, are essential.
+KEYPAD_DIGITS = {"0": 98, **{str(digit): 88 + digit for digit in range(1, 10)}}
+
+
+def text_key_steps(char):
+    """Compile text without silently changing typographic punctuation.
+
+    Use the German HID layout when available; for CP1252 characters that
+    do not have a direct key, hold Alt and explicitly press/release the
+    keypad digits. Avoid queued tap operations: the macro scheduler could
+    otherwise release Alt before the final queued digit is emitted.
+    """
+    try:
+        code = german_key(char)
+    except ValueError:
+        try:
+            encoded = char.encode("cp1252")
+        except UnicodeEncodeError:
+            raise ValueError(
+                f"Das Zeichen „{char}“ (U+{ord(char):04X}) kann das Pad "
+                "nicht als Tastendruck übertragen. Windows-Alt-Codes "
+                "unterstützen hier Zeichen aus Windows-1252."
+            ) from None
+        if len(encoded) != 1 or encoded[0] < 128:
+            raise ValueError(f"„{char}“ kann nicht als Tastendruck übertragen werden.")
+        steps = [(2, NAVIGATION["Alt"])]
+        for digit in f"0{encoded[0]:03d}":
+            keypad = KEYPAD_DIGITS[digit]
+            steps.extend(((2, keypad), (3, keypad)))
+        steps.append((3, NAVIGATION["Alt"]))
+        return steps
+    steps = [(1, code)]
+    if char in ("~", "^", "`", "´"):
+        steps.append((1, 44))  # Flush the German layout's dead key.
+    return steps
+
+
 def compile_entry(entry):
-    """Encode one text snippet or recorded key sequence in existing OMP2 bytecode."""
+    """Encode a standalone keyboard snippet in the existing OMP2 bytecode."""
     if entry["kind"] == "text":
         steps = []
         for char in entry["text"].replace("\r\n", "\n").replace("\r", "\n"):
-            steps.append((1, german_key(char)))
-            if char in ("~", "^", "`", "´"):
-                steps.append((1, 44))  # Flush the German layout's dead key.
+            steps.extend(text_key_steps(char))
     else:
         steps = entry["steps"]
     if not steps:
         raise ValueError("Der Eintrag ist leer.")
-    if len(steps) * 3 > MACRO_BYTES:
+    if entry.get("storage", "internal") == "internal" and len(steps) * 3 > MACRO_BYTES:
         raise ValueError(f"Der Eintrag ist zu lang. Das Pad hat {MACRO_BYTES} Byte Makrospeicher.")
     payload = bytearray()
     held = set()
@@ -169,7 +211,7 @@ class MacroCapture:
         now = self.clock()
         elapsed = min(60000, round((now - self.last) * 1000)) if self.last is not None else 0
         pending = len(self.pressed) + (1 if pressed else -1)
-        if pending > 16 or len(self.steps) + int(elapsed >= 20) + 1 + pending > MACRO_BYTES // 3:
+        if pending > 16:
             raise ValueError("Aufnahmelimit erreicht.")
         if elapsed >= 20:
             self.steps.append((4, elapsed))

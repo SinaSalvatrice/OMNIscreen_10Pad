@@ -238,7 +238,7 @@ static void cc_layer_key_tile(uint8_t i, uint8_t selected, const cc_layer_desc_t
         cc_draw_text(x + 10, y + 5, "10", 1, 0xAD75);
     }
     if (key && key->mode) {
-        cc_draw_text(x + w - 22, y + 5, key->mode == 1 ? "TD" : "SEQ", 1, accent);
+        cc_draw_text(x + w - 22, y + 5, key->mode == 2 ? "SEQ" : "TD", 1, accent);
     }
     const uint8_t columns = MIN(11u, (w - 8u) / 6u);
     const uint8_t length = MIN(strlen(label), 11u);

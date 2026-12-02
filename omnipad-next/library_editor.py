@@ -26,8 +26,14 @@ class LibraryEditor(tk.Toplevel):
         self.name.pack(fill="x", pady=(2, 10))
         if entry:
             self.name.insert(0, entry["name"])
+        self.sd_storage = tk.BooleanVar(value=entry.get("storage") == "sd" if entry else True)
+        ttk.Checkbutton(body, text="Auf SD-Karte speichern", variable=self.sd_storage).pack(anchor="w", pady=(0, 8))
         if kind == "text":
-            app.text(body, "Text für deutsches Tastaturlayout", bold=True).pack(anchor="w")
+            app.text(body, "Text-Snippet · deutsches Tastaturlayout", bold=True).pack(anchor="w")
+            app.text(body, "Typografische Zeichen wie – — „ “ … werden unter Windows "
+                     "als Alt-Ziffernblock-Codes ausgegeben (Num-Lock einschalten). "
+                     "Nicht alle Unicode-Zeichen werden vom Pad unterstützt.",
+                     size=9, color="#A3B5C4", wrap=450).pack(anchor="w", pady=(2, 6))
             self.snippet = tk.Text(body, wrap="word", height=8, undo=True)
             self.snippet.pack(fill="both", expand=True, pady=(3, 9))
             if entry:
@@ -97,8 +103,12 @@ class LibraryEditor(tk.Toplevel):
     def record(self, event, pressed):
         if self.capture is not None:
             try:
+                steps = self.capture.steps
+                length = len(steps)
                 self.capture.event(pressed, event.keysym, event.keycode, event.char)
-                self.show_steps(self.capture.steps)
+                for step in steps[length:]:
+                    self.step_display.insert("end", step_label(step))
+                self.step_display.see("end")
             except ValueError as exc:
                 self.stop(str(exc))
         return "break"
@@ -108,7 +118,8 @@ class LibraryEditor(tk.Toplevel):
         if not name:
             messagebox.showerror(self.title(), "Bitte einen Namen eingeben.", parent=self)
             return
-        entry = {"id": self.identifier, "kind": self.kind, "name": name}
+        entry = {"id": self.identifier, "kind": self.kind, "name": name,
+                 "storage": "sd" if self.sd_storage.get() else "internal"}
         if self.kind == "text":
             entry["text"] = self.snippet.get("1.0", "end-1c")
         else:

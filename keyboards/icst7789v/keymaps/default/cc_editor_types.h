@@ -5,22 +5,33 @@
 
 #define OMP_LAYERS 12
 #define OMP_KEYS 12
+#define OMP_FIXED_DANCE 3u
+
+// Firmware-owned base actions at the three physical modifier positions.
+static uint16_t omp_fixed_base_code(uint8_t layer, uint8_t index) {
+    if (layer == 5 || layer == 6 || layer == 8) return KC_NO;
+    if (index == 4) return KC_LSFT;
+    if (index == 8 && layer != 4) return layer == 3 ? KC_SPC : KC_LCTL;
+    if (index == 9 && layer != 3) return KC_LALT;
+    return KC_NO;
+}
 #define OMP_FIELDS 16
 #define OMP_SNIPPETS 16
 #define OMP_MACRO_POOL 1152
 #define OMP_VIEWS 6
 #define OMP_OLD_PROFILE_SIZE 6084u
+#define OMP_INTERNAL_PROFILE_SIZE 6124u
 #define OMP_SLOT_SIZE 6144
 #define OMP_STORAGE_START 4096
 #define OMP_EFFECT_COUNT 13u
 #define OMP_LIGHT_REACTIVE 4u
 #define OMP_REACTIVE_MS 450u
 // Lighting data shares the existing 651-byte EEPROM settings.
-#define CC_NEXT_TINT_BYTES 96u
-#define CC_NEXT_PALETTE_BYTES 16u
-#define CC_NEXT_LEVEL_BYTES 32u
+#define CC_NEXT_TINT_BYTES 36u
+#define CC_NEXT_PALETTE_BYTES 18u
+#define CC_NEXT_LEVEL_BYTES 36u
 #define CC_NEXT_COLOR_BYTES (CC_NEXT_TINT_BYTES + CC_NEXT_PALETTE_BYTES)
-#define CC_NEXT_TINT_OFFSET (48u * sizeof(omp_zone_t))
+#define CC_NEXT_TINT_OFFSET (54u * sizeof(omp_zone_t))
 
 enum {
     OMP_ZONE_KEYS, OMP_ZONE_SLIDER, OMP_ZONE_ENCODER, OMP_ZONE_K0, OMP_ZONE_DISPLAY,
@@ -35,7 +46,7 @@ enum {
 };
 
 typedef struct __attribute__((packed)) {
-    uint8_t mode; // 0 direct, 1 tap dance, 2 cycle
+    uint8_t mode; // 0 direct, 1 tap dance, 2 cycle, 3 fixed base with extra gestures
     uint16_t term;
     uint16_t codes[5]; // tap 1..4, hold
     char label[12];
@@ -92,6 +103,7 @@ typedef struct __attribute__((packed)) {
     uint8_t macro_pool[OMP_MACRO_POOL];
     char theme_magic[4];          // "SCR1" after legacy 6084-byte payload
     omp_theme_t themes[OMP_VIEWS]; // Six independently themed firmware views
+    uint32_t sd_volume;           // Zero in profiles saved by earlier firmware.
 } omp_profile_t;
 
 typedef struct __attribute__((packed)) {
@@ -102,7 +114,7 @@ _Static_assert(sizeof(omp_key_t) == 25, "Key format");
 _Static_assert(sizeof(omp_layer_t) == 354, "Layer format");
 _Static_assert(sizeof(omp_field_t) == 38, "Display format");
 _Static_assert(sizeof(omp_theme_t) == 6, "Screen theme format");
-_Static_assert(sizeof(omp_profile_t) == 6124, "Profile format");
+_Static_assert(sizeof(omp_profile_t) == 6128, "Profile format");
 _Static_assert(sizeof(omp_profile_t) + sizeof(omp_slot_header_t) <= OMP_SLOT_SIZE, "Profile storage");
 
 static omp_profile_t omp_profile;
@@ -165,7 +177,11 @@ static bool omp_profile_valid(const omp_profile_t *p) {
             l->slider.minimum >= l->slider.maximum || l->slider.maximum > 1023) return false;
         for (uint8_t i = 0; i < OMP_KEYS; ++i) {
             const omp_key_t *key = &l->keys[i];
-            if (key->mode > 2 || key->term < 80 || key->term > 2000 || key->label[11]) return false;
+            if (key->mode > OMP_FIXED_DANCE || key->term < 80 || key->term > 2000 || key->label[11]) return false;
+            if (key->mode == OMP_FIXED_DANCE) {
+                uint16_t base = omp_fixed_base_code(layer, i);
+                if (base == KC_NO || key->codes[0] != base) return false;
+            }
         }
         for (uint8_t i = 0; i < 2; ++i) {
             if (!omp_zone_valid(&l->zones[i])) return false;
@@ -200,7 +216,8 @@ static bool omp_load_slot(uint8_t slot, omp_profile_t *destination, omp_slot_hea
     uint16_t base = omp_slot_address(slot);
     eeprom_read_block(header, (const void *)(uintptr_t)base, sizeof(*header));
     if (header->marker != 0x32504D4Fu ||
-        (header->size != sizeof(*destination) && header->size != OMP_OLD_PROFILE_SIZE)) return false;
+        (header->size != sizeof(*destination) && header->size != OMP_INTERNAL_PROFILE_SIZE &&
+         header->size != OMP_OLD_PROFILE_SIZE)) return false;
     memset(destination, 0, sizeof(*destination));
     eeprom_read_block(destination, (const void *)(uintptr_t)(base + sizeof(*header)), header->size);
     // Verify the original checksum before migrating a valid old profile.
@@ -256,6 +273,41 @@ static void omp_load(void) {
         media->slider.step = 64;
         media->slider.deadband = 12;
         omp_profile.layer_count = 8;
+    }
+    if (omp_enabled && omp_profile.layer_count == 8) {
+        omp_layer_t *numbers = &omp_profile.layers[8];
+        *numbers = omp_profile.layers[1];
+        memset(numbers->name, 0, sizeof(numbers->name));
+        memcpy(numbers->name, "NUMBERS", 7);
+        numbers->accent = cc_layers[8].accent_rgb565;
+        for (uint8_t i = 0; i < CC_KEY_COUNT; ++i) {
+            omp_key_t *key = &numbers->keys[i];
+            key->mode = 0;
+            key->term = 180;
+            memset(key->codes, 0, sizeof(key->codes));
+            key->codes[0] = cc_layers[8].taps[i];
+            memset(key->label, 0, sizeof(key->label));
+            strncpy(key->label, cc_layers[8].labels[i], sizeof(key->label)-1u);
+        }
+        memset(numbers->keys[10].codes, 0, sizeof(numbers->keys[10].codes));
+        numbers->keys[10].mode = 0;
+        numbers->keys[10].codes[0] = KC_ENT;
+        strcpy(numbers->keys[10].label, "ENTER");
+        numbers->encoders[0] = MS_WHLU;
+        numbers->encoders[1] = MS_WHLD;
+        numbers->slider.mode = 0;
+        for (uint8_t i = 0; i < 8; ++i) {
+            omp_key_t *k = &omp_profile.layers[i].keys[6];
+            if (k->mode != 1) {
+                uint16_t first = k->codes[0];
+                memset(k->codes, 0, sizeof(k->codes));
+                k->codes[0] = first;
+                k->codes[4] = first;
+            }
+            k->mode = 1;
+            k->codes[1] = QK_TO | 8u;
+        }
+        omp_profile.layer_count = 9;
     }
 }
 

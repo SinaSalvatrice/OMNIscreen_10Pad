@@ -87,6 +87,7 @@ static void cc_matrix_zones_reset(void) {
     }
 }
 static uint8_t cc_matrix_version(void) {
+    if (!memcmp(cc_rgb.zone_magic, "MZ05", 4)) return 5;
     if (!memcmp(cc_rgb.zone_magic, "MZ04", 4)) return 4;
     if (!memcmp(cc_rgb.zone_magic, "MZ03", 4)) return 3;
     if (!memcmp(cc_rgb.zone_magic, "MZ02", 4)) return 2;
@@ -105,20 +106,20 @@ static bool cc_matrix_zone_record_valid(const omp_zone_t *zone, uint8_t version)
 static bool cc_matrix_zone_data_valid(
     const omp_zone_t zones[OMP_LAYERS][OMP_MATRIX_ZONE_COUNT], uint8_t version) {
     if (!version) return false;
-    const uint8_t count = version >= 2 ? 48u : OMP_LAYERS * OMP_MATRIX_ZONE_COUNT;
+    const uint8_t count = version >= 5 ? 54u : version >= 2 ? 48u : OMP_LAYERS * OMP_MATRIX_ZONE_COUNT;
     for (uint8_t i = 0; i < count; ++i) {
         if (!cc_matrix_zone_record_valid(
                 &zones[i / OMP_MATRIX_ZONE_COUNT][i % OMP_MATRIX_ZONE_COUNT], version))
             return false;
     }
     if (version >= 3) {
-        const uint8_t *colors = (const uint8_t *)zones + CC_NEXT_TINT_OFFSET;
-        const uint8_t *palettes = colors + CC_NEXT_TINT_BYTES;
-        const uint8_t palette_count = version >= 4 ? CC_NEXT_PALETTE_BYTES : 8u;
+        const uint8_t *colors = (const uint8_t *)zones + (version >= 5 ? CC_NEXT_TINT_OFFSET : 480u);
+        const uint8_t *palettes = colors + (version >= 5 ? CC_NEXT_TINT_BYTES : 96u);
+        const uint8_t palette_count = version >= 5 ? CC_NEXT_PALETTE_BYTES : version >= 4 ? 16u : 8u;
         for (uint8_t i = 0; i < palette_count; ++i)
             if (palettes[i] > 3u) return false;
         if (version >= 4) {
-            for (uint8_t i = 0; i < CC_NEXT_LEVEL_BYTES; ++i)
+            for (uint8_t i = 0; i < (version >= 5 ? CC_NEXT_LEVEL_BYTES : 32u); ++i)
                 if (colors[i] > 100u) return false;
         }
     }
@@ -164,6 +165,38 @@ static void cc_rgb_load(void) {
     }
     // Original 17 Frame/Main bytes are unchanged on migration.
     if (!cc_matrix_zones_valid()) cc_matrix_zones_reset();
+    if (cc_matrix_version() >= 2 && cc_matrix_version() <= 4) {
+        const uint8_t version = cc_matrix_version();
+        uint8_t *raw = (uint8_t *)cc_rgb.matrix_zones;
+        uint8_t old_levels[32], old_palettes[16];
+        memcpy(old_levels, raw + 480, 32);
+        memcpy(old_palettes, raw + 576, 16);
+        // Older frames followed eight matrix layers; shift them by one row.
+        memmove(raw + 450, raw + 400, 80);
+        memcpy(raw + 400, raw + 50, 50); // Numbers starts with Default matrix.
+        memcpy(raw + 530, raw + 460, 10); // Default frame.
+        uint8_t *levels = raw + CC_NEXT_TINT_OFFSET;
+        memset(levels, 100, CC_NEXT_LEVEL_BYTES);
+        if (version >= 4) {
+            memcpy(levels, old_levels, 32);
+            memcpy(levels + 32, old_levels + 4, 4);
+        }
+        uint8_t *palettes = levels + CC_NEXT_TINT_BYTES;
+        memset(palettes, 0, CC_NEXT_PALETTE_BYTES);
+        if (version >= 3) {
+            memcpy(palettes, old_palettes, 8);
+            memcpy(palettes + 9, version >= 4 ? old_palettes + 8 : old_palettes, 8);
+            palettes[8] = palettes[1];
+            palettes[17] = palettes[10];
+        }
+        // MZ02 uses different animation semantics; keep the legacy renderer
+        // until a fresh configuration is explicitly uploaded.
+        if (version == 2) {
+            cc_rgb = stored;
+        } else {
+            memcpy(cc_rgb.zone_magic, "MZ05", 4);
+        }
+    }
     cc_fix_matrix_map(cc_rgb.zone_map);
     if (cc_rgb.frame_brightness > RGBLIGHT_LIMIT_VAL) {
         cc_rgb.frame_brightness = RGBLIGHT_LIMIT_VAL;
@@ -348,6 +381,7 @@ static void cc_stage_matrix_zones(void) {
 // VIA channel 0 preserves the previous four custom main-palette IDs (1..4).
 // New Frame values use 5..11, so existing saved VIA definitions remain valid.
 void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
+    if (cc_sd_hid_command(data, length)) return;
     if (cc_live_command(data, length)) return;
     // 0x7A: read/write matrix and frame zones; 0x7D: color settings;
     // 0x7B: atomic staging commit. Original MZ01 remains readable.
@@ -384,10 +418,10 @@ void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
         if (data[2] == 0x7D) {
             if (get && data[3] == 255u) {
                 memcpy(&data[3], "LX02", 4);
-                data[7] = 8; // Configured QMK layers
+                data[7] = 9; // Configured QMK layers
                 data[8] = 6; // Five matrix subzones + frame
                 data[9] = CC_NEXT_TINT_BYTES;
-                data[10] = 4; // Highest supported lighting format.
+                data[10] = 5; // Highest supported lighting format.
                 data[11] = cc_matrix_version();
                 return;
             }
@@ -414,7 +448,7 @@ void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
                 return;
             }
             const uint8_t version = data[3] == 1 ? cc_matrix_version() : data[3];
-            if (data[3] >= 1 && data[3] <= 4 && cc_matrix_transfer &&
+            if (data[3] >= 1 && data[3] <= 5 && cc_matrix_transfer &&
                 timer_elapsed32(cc_matrix_transfer_at) < 15000u &&
                 cc_matrix_zone_data_valid(cc_pending_matrix_zones, version)) {
                 cc_matrix_transfer = false;
@@ -424,6 +458,7 @@ void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
                 if (data[3] == 2) memcpy(cc_rgb.zone_magic, "MZ02", 4);
                 if (data[3] == 3) memcpy(cc_rgb.zone_magic, "MZ03", 4);
                 if (data[3] == 4) memcpy(cc_rgb.zone_magic, "MZ04", 4);
+                if (data[3] == 5) memcpy(cc_rgb.zone_magic, "MZ05", 4);
                 eeconfig_update_user_datablock(&cc_rgb, 0, sizeof(cc_rgb));
                 return;
             }

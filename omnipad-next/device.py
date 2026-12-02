@@ -27,7 +27,7 @@ class LiveUsb:
         self.connection.read_live_inputs()  # Discard any presses from before the connection.
         self.serpentine = self.connection.read_map() == bytes(SERPENTINE_MAP)
 
-    def poll(self, colors, *, reconnect=False):
+    def poll(self, colors, *, preview_layer=None, reconnect=False):
         now = time.monotonic()
         if reconnect:
             self.close()
@@ -38,7 +38,7 @@ class LiveUsb:
             if not self.connection:
                 self.connect()
             inputs = self.connection.read_live_inputs()
-            if colors is not None and inputs.preview_allowed:
+            if colors is not None and inputs.preview_allowed and inputs.layer == preview_layer:
                 if colors != self.last_frame or now - self.last_sent >= 0.2:
                     self.last_frame = colors if self.connection.send_preview(
                         colors, serpentine=self.serpentine) else None
@@ -60,14 +60,18 @@ class LiveUsb:
             self.last_frame = None
             self.connection.stop_preview()
 
-    def upload(self, project, *, assignments=False):
+    def run_sd(self, work):
         self.close()
         connection = Usb.connect()
         try:
-            return connection.upload_assignments(project) if assignments else connection.upload(project)
+            return work(connection)
         finally:
             connection.close()
             self.try_after = 0
+
+    def upload(self, project, *, assignments=False, layer=None):
+        return self.run_sd(lambda connection: connection.upload_assignments(project)
+                           if assignments else connection.upload(project, layer=layer))
 
     def close(self):
         if self.connection is not None:

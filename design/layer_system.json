@@ -678,6 +678,81 @@
         "cw": "KC_MNXT",
         "press": "KC_MPLY"
       }
+    },
+    {
+      "id": "NUMBERS",
+      "name": "NUMBERS",
+      "accent": "#D8B65B",
+      "icon": [
+        ".###.###.###....",
+        ".###.###.###....",
+        "................",
+        ".###.###.###....",
+        ".###.###.###....",
+        "................",
+        ".###.###.###....",
+        ".###.###.###....",
+        "................",
+        ".....###........",
+        ".....###........"
+      ],
+      "keys": [
+        {
+          "label": "1",
+          "tap": "KC_1",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "2",
+          "tap": "KC_2",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "3",
+          "tap": "KC_3",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "4",
+          "tap": "KC_4",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "5",
+          "tap": "KC_5",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "6",
+          "tap": "KC_6",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "7",
+          "tap": "KC_7",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "8",
+          "tap": "KC_8",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "9",
+          "tap": "KC_9",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "0",
+          "tap": "KC_0",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "MS_WHLU",
+        "cw": "MS_WHLD",
+        "press": "KC_ENT"
+      }
     }
   ],
   "key_count": 10,
