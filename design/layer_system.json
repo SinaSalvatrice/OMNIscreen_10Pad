@@ -753,6 +753,86 @@
         "cw": "MS_WHLD",
         "press": "KC_ENT"
       }
+    },
+    {
+      "id": "GAME",
+      "name": "GAME",
+      "accent": "#59C883",
+      "icon": [
+        "................",
+        "...##....##.....",
+        "..####..####....",
+        "..####..####....",
+        "...##....##.....",
+        "................",
+        ".....####.......",
+        "....######......",
+        "...########.....",
+        "....######......",
+        ".....####.......",
+        "................",
+        "..##..##..##....",
+        "..##..##..##....",
+        "................",
+        "................"
+      ],
+      "keys": [
+        {
+          "label": "R",
+          "tap": "KC_R",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "Q",
+          "tap": "KC_Q",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "W",
+          "tap": "KC_W",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "E",
+          "tap": "KC_E",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SHFT",
+          "tap": "KC_LSFT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "A",
+          "tap": "KC_A",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "S",
+          "tap": "KC_S",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "D",
+          "tap": "KC_D",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SPACE",
+          "tap": "KC_SPC",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "CTRL",
+          "tap": "KC_LCTL",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "MS_WHLU",
+        "cw": "MS_WHLD",
+        "press": "KC_F"
+      }
     }
   ],
   "key_count": 10,

@@ -51,10 +51,27 @@ DISPLAY_SHORTCUTS = {
 }
 MOUSE = {"Linksklick": 0xD1, "Rechtsklick": 0xD2,
          "Mausrad hoch": 0xDA, "Mausrad runter": 0xDB}
-LAYER_ACTIONS = {f"Layer: {name}": 0x5200 + i for i, name in enumerate(
-    ("CCSTUDIO", "DEFAULT", "NAV", "TEXT", "SHORTCUT", "MACROS", "SETTINGS", "MEDIA", "NUMBERS"))}
+LAYER_NAMES = ("CCSTUDIO", "DEFAULT", "NAV", "TEXT", "SHORTCUT", "MACROS", "SETTINGS", "MEDIA", "NUMBERS", "GAME")
+LAYER_ACTIONS = {f"Layer: {name}": 0x5200 + i for i, name in enumerate(LAYER_NAMES)}
+BUTTON_ACTION_KEYS = (*(f"K{i}" for i in range(1, 11)), "Encoder kurz", "K0")
+SYSTEM_ACTIONS = {"System: Layerliste": 0x7E40, "System: Matrixtester": 0x7E42,
+                  "System: Einstellungen": 0x7E43, "System: Startansicht": 0x7E44,
+                  "System: SD-Massenspeicher": 0x7E4D, "System: Tasten lösen": 0x7E4E}
+MOMENTARY_LAYER = 0x5220  # QMK QK_MOMENTARY (MO).
+MOMENTARY_ACTIONS = {f"Momentary Layer: {name}": MOMENTARY_LAYER + i
+                     for i, name in enumerate(LAYER_NAMES)}
+DISPLAY_SHORTCUTS.update({action: "MO " + name
+                          for action, name in zip(MOMENTARY_ACTIONS, LAYER_NAMES)})
+
+
+def momentary_allowed(key, mode, gesture, fixed=False):
+    """Only physical key down/up or a real hold may own a momentary action."""
+    return (not fixed and key in (*BUTTON_ACTION_KEYS, "Zusatzbutton") and
+            ((mode == "Direkt" and gesture == "1×") or
+             (mode == "Tap Dance" and gesture == "Halten")))
+
 BUILTINS = {DEFAULT_ACTION: None, NO_ACTION: 0, **LETTERS, **NUMBERS, **FUNCTIONS,
-            **NAVIGATION, **MEDIA, **SHORTCUTS, **MOUSE, **LAYER_ACTIONS}
+            **NAVIGATION, **MEDIA, **SHORTCUTS, **MOUSE, **LAYER_ACTIONS, **MOMENTARY_ACTIONS, **SYSTEM_ACTIONS}
 MODIFIERS = {"Control": (224, 228), "Shift": (225, 229), "Alt": (226, 230),
              "Win": (227, 231), "Super": (227, 231), "Meta": (227, 231)}
 KEYSYMS = {

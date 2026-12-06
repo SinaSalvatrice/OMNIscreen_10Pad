@@ -12,11 +12,11 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 from xml.etree import ElementTree
 
 from device import LiveUsb
-from key_actions import (LAYER_ACTIONS, BUILTINS, DEFAULT_ACTION, FUNCTIONS, InternalMacroCapacityError, KEY_MODES, LEGACY_EMPTY,
+from key_actions import (LAYER_ACTIONS, MOMENTARY_ACTIONS, SYSTEM_ACTIONS, momentary_allowed, BUILTINS, DEFAULT_ACTION, FUNCTIONS, InternalMacroCapacityError, KEY_MODES, LEGACY_EMPTY,
                          LETTERS, LIBRARY_PREFIX, MEDIA, MOUSE, NAVIGATION, NO_ACTION,
                          NUMBERS, SHORTCUTS)
 from library_editor import LibraryEditor
-from pad_profile import KEY_NAMES, ROTATION_ACTIONS, SLIDER_ACTIONS, fixed_key_code, locked_key, key_display_state
+from pad_profile import BUTTON_NAMES, KEY_NAMES, ROTATION_ACTIONS, SLIDER_ACTIONS, fixed_key_code, locked_key, key_display_state
 from protocol import prepare_lighting, ProtocolError
 from model import (BASE_GROUPS, COLOR_MODES, EFFECTS, GESTURES,
                    LAYER_DATA, LAYER_IDS, NAMES, PROTECTED,
@@ -875,7 +875,7 @@ class App:
         lines = []
         for g, label in shown[:3]:
             prefix = "" if mode == "Direkt" and len(rows) == 1 else g + ": "
-            short = label.replace("Layer: ", "> ")
+            short = label.replace("Momentary Layer: ", "MO ").replace("Layer: ", "> ")
             lines.append(prefix + (short if len(short) <= 13 else short[:12] + "..."))
         if len(shown) > 3:
             lines[-1] += " +"
@@ -918,17 +918,6 @@ class App:
             tk.Label(overview, text=label, bg=PANEL, fg=TEXT, anchor="w", justify="left",
                      wraplength=240).grid(row=i, column=1, sticky="w", pady=2)
         self.key_scroll.bind_contents()
-        if key == "K0":
-            for name, action in PROTECTED.items():
-                if name.startswith("K0"):
-                    self.text(body, f"{name} → {action}   [GESPERRT]",
-                              color=ACCENT).pack(anchor="w", pady=6)
-            self.text(body, "Diese Systemaktionen sind nicht neu belegbar.",
-                      color=MUTED, wrap=315).pack(anchor="w", pady=15)
-            return
-        if key == "Encoder kurz":
-            self.text(body, "Encoder lang → Layerliste [GESPERRT]",
-                      color=ACCENT).pack(anchor="w", pady=8)
         if key in KEY_NAMES:
             index = int(key[1:]) - 1
             source = display_rows[0][1] if fixed else LAYER_DATA["layers"][self.layer]["keys"][index]["tap"]
@@ -942,7 +931,7 @@ class App:
         slots = target["actions"].get(key, {})
         gestures = GESTURES[:1]
         mode = "Direkt"
-        if key in KEY_NAMES:
+        if key in BUTTON_NAMES:
             self.text(body, "Tastenmodus", color=MUTED, size=10).pack(anchor="w")
             mode = display_mode
             mode_picker = ttk.Combobox(body, values=KEY_MODES[:2] if fixed else KEY_MODES, state="readonly")
@@ -966,7 +955,12 @@ class App:
         self.action_options = {name: name for name in BUILTINS}
         categories = {"Tasten": (*LETTERS, *NUMBERS, *FUNCTIONS, *NAVIGATION),
                       "Medien": tuple(MEDIA), "Shortcuts": tuple(SHORTCUTS), "Maus": tuple(MOUSE),
-                      "Layerwechsel": tuple(LAYER_ACTIONS), "Makros": [], "Text-Snippets": []}
+                      "Layerwechsel": tuple(LAYER_ACTIONS), "System": tuple(SYSTEM_ACTIONS), "Makros": [], "Text-Snippets": []}
+        if momentary_allowed(key, mode, self.selected_gesture, fixed):
+            categories["Momentary Layer"] = tuple(MOMENTARY_ACTIONS)
+            self.text(body, "Momentary Layer: Ziel-Layer nur solange die Taste gehalten wird. "
+                      "Loslassen kehrt zum vorherigen Layer zurück.",
+                      color=MUTED, size=9, wrap=315).pack(anchor="w", pady=(4, 8))
         for index, entry in enumerate(self.project.get("library", []), 1):
             category = "Text-Snippets" if entry["kind"] == "text" else "Makros"
             display = f"{index}. {entry['name']}"
@@ -1012,7 +1006,7 @@ class App:
             return
         target = self.edit_target()
         slots = target["actions"].setdefault(key, {})
-        if key in KEY_NAMES and key not in target.get("key_modes", {}) and all(v == LEGACY_EMPTY for v in slots.values()):
+        if key in BUTTON_NAMES and key not in target.get("key_modes", {}) and all(v == LEGACY_EMPTY for v in slots.values()):
             mode, rows = key_display_state(self.project, self.layer, key)
             target.setdefault("key_modes", {})[key] = mode
             for gesture, label in rows:

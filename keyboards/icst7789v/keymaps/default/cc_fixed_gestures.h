@@ -13,10 +13,28 @@ typedef struct {
 
 static cc_fixed_gesture_t cc_fixed[ARRAY_SIZE(cc_light_keys)];
 
+// The physical K5 remains an immediate Shift. Two clean short taps select
+// GAME (or return from GAME to DEFAULT) without relying on an App profile.
+// QK_TO(9) is used only to keep the gesture detection window open; the
+// standalone callback uses cc_activate_layer to update TFT and QMK together.
+static const omp_key_t cc_game_shift_binding = {
+    .mode = OMP_FIXED_DANCE, .term = 240,
+    .codes = { KC_LSFT, 0x5209, 0, 0, 0 },
+    .label = "SHIFT"
+};
+
 static const omp_key_t *cc_fixed_binding(uint8_t index) {
-    if (!omp_enabled) return NULL;
-    const omp_key_t *key = &omp_profile.layers[cc_active].keys[index];
-    return key->mode == OMP_FIXED_DANCE ? key : NULL;
+    if (omp_enabled && cc_active < omp_profile.layer_count) {
+        const omp_key_t *key = &omp_profile.layers[cc_active].keys[index];
+        // Unlocked layers only use fixed behavior for already-saved legacy
+        // fixed-dance bindings. Any freshly edited binding goes via OMP.
+        if (key->mode == OMP_FIXED_DANCE) return key;
+        return NULL; // No fallback Shift gesture may override an App binding.
+    }
+    // Standalone firmware keeps its original Shift double-tap navigation.
+    if (index == 4 && omp_fixed_base_code(cc_active, index) == KC_LSFT)
+        return &cc_game_shift_binding;
+    return NULL;
 }
 
 static void cc_fixed_cancel_except(uint8_t index) {
@@ -40,7 +58,11 @@ static void cc_fixed_release_all(void) {
 static void cc_fixed_finish(cc_fixed_gesture_t *state) {
     uint8_t taps = state->taps;
     state->taps = 0;
-    if (taps > 1) omp_tap(state->binding->codes[taps - 1]);
+    if (taps > 1 && state->binding == &cc_game_shift_binding) {
+        const uint8_t target = state->layer == CC_GAME_LAYER ? 1u : CC_GAME_LAYER;
+        // Never select GAME from an older App profile that cannot represent it.
+        if (!omp_enabled || target < omp_profile.layer_count) cc_activate_layer(target);
+    } else if (taps > 1) omp_tap(state->binding->codes[taps - 1]);
     else if (taps == 1 && state->base == KC_SPC) omp_tap(KC_SPC);
 }
 
@@ -55,7 +77,8 @@ static void cc_fixed_tick(void) {
     for (uint8_t i = 0; i < ARRAY_SIZE(cc_fixed); ++i) {
         cc_fixed_gesture_t *state = &cc_fixed[i];
         if (!state->taps || state->down) continue;
-        if (!omp_enabled || state->layer != cc_active || cc_on_menu_screen()) {
+        if ((!omp_enabled && state->binding != &cc_game_shift_binding) ||
+            state->layer != cc_active || cc_on_menu_screen()) {
             state->taps = 0;
         } else if (timer_elapsed(state->released_at) >= state->binding->term) {
             cc_fixed_finish(state);
@@ -93,7 +116,8 @@ static bool cc_fixed_release(uint8_t slot) {
     if (!state->down) return false;
     state->down = false;
     if (IS_MODIFIER_KEYCODE(state->base)) omp_mod_update(omp_mod_mask(state->base), false);
-    if (state->chord || !omp_enabled || state->layer != cc_active || cc_on_menu_screen()) {
+    if (state->chord || (!omp_enabled && state->binding != &cc_game_shift_binding) ||
+        state->layer != cc_active || cc_on_menu_screen()) {
         state->taps = 0;
         return true;
     }

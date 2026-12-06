@@ -128,7 +128,7 @@ static bool omp_command(uint8_t *data, uint8_t length) {
         memcpy(&data[11], &omp_generation, 4);
         data[15] = CC_PCF8575_MATRIX;
         data[16] = 255; // Includes selecting the verified app profile and its active layer over USB.
-        data[17] = 1; // Fixed base actions support additional Tap Dance gestures.
+        data[17] = 7; // Fixed Tap Dance, momentary restoration, fully editable buttons.
         data[18] = 1; // USB startup input guard and matrix-driven MSC shortcut.
         return true;
     }

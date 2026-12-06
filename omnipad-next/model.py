@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from key_actions import BUILTINS, KEY_MODES, LEGACY_EMPTY, LIBRARY_PREFIX, compile_entry, valid_library_id
+from key_actions import BUTTON_ACTION_KEYS, BUILTINS, KEY_MODES, LEGACY_EMPTY, LIBRARY_PREFIX, compile_entry, valid_library_id
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYER_DATA = json.loads((ROOT / "design/layer_system.json").read_text(encoding="utf-8"))
@@ -29,8 +29,7 @@ TRIGGERS = ("Tastendruck", "Encoder drehen", "Encoder drücken", "Regler bewegen
             "Zusatzbutton", "Layerwechsel")
 MATRIX_TRIGGER_ZONES = dict(zip(TRIGGERS, ("keys", "encoder", "encoder", "slider", "k0", "display")))
 GESTURES = ("1×", "2×", "3×", "4×", "Halten")
-PROTECTED = {"K0 lang": "Settings", "K0 3×": "Matrixtester",
-             "Encoder lang": "Layerliste"}
+PROTECTED = {}  # All physical button gestures are editable in the App profile.
 SCREENS = ("active-layer", "layer-list", "matrix-tester", "settings")
 
 
@@ -95,13 +94,21 @@ def new_project():
         for zone in SUBZONES:
             groups[zone]["override"] = False
         assignments = {f"K{i}": {g: "Unbelegt" for g in GESTURES} for i in range(1, 11)}
-        for name in ("Encoder links", "Encoder rechts", "Encoder kurz", "Regler", "Zusatzbutton"):
+        for name in ("Encoder links", "Encoder rechts", "Encoder kurz", "Regler", "K0"):
             assignments[name] = {"1×": "Unbelegt"}
         layers.append({"id": spec["id"], "name": spec["name"], "groups": groups,
                        "led_overrides": {}, "actions": assignments})
-    for layer in layers[:-1]:
-        layer["actions"]["K7"][GESTURES[1]] = "Layer: NUMBERS"
-        layer["key_modes"] = {"K7": "Tap Dance"}
+    for index, layer in enumerate(layers):
+        modes = {}
+        if layer["id"] not in ("NUMBERS", "GAME"):
+            layer["actions"]["K7"][GESTURES[1]] = "Layer: NUMBERS"
+            modes["K7"] = "Tap Dance"
+        if index not in (5, 6, 8):  # K5 is a fixed Shift on these layers.
+            layer["actions"]["K5"][GESTURES[1]] = (
+                "Layer: DEFAULT" if layer["id"] == "GAME" else "Layer: GAME")
+            modes["K5"] = "Tap Dance"
+        if modes:
+            layer["key_modes"] = modes
     return {"schema": SCHEMA, "active_layer": 1, "layers": layers,
             "display_templates": {name: "" for name in SCREENS}, "library": []}
 
@@ -141,12 +148,31 @@ def valid_reaction(r):
 def migrate_layers(p):
     if isinstance(p, dict) and p.get("schema") == SCHEMA and isinstance(p.get("layers"), list):
         layers = p["layers"]
-        if [x.get("id") for x in layers] == list(LAYER_IDS[:-1]):
-            layers.append(new_project()["layers"][-1])
-            for layer in layers[:-1]:
-                layer.setdefault("key_modes", {})["K7"] = "Tap Dance"
-                slots = layer["actions"].setdefault("K7", {})
-                slots[GESTURES[1]] = "Layer: NUMBERS"
+        for layer in layers:
+            actions = layer.get("actions", {})
+            # The old UI called K0 Zusatzbutton but did not transmit it.
+            if "K0" not in actions:
+                actions["K0"] = dict(actions.get("Zusatzbutton", {g: LEGACY_EMPTY for g in GESTURES}))
+        old_count = len(layers)
+        if old_count < len(LAYER_IDS) and [x.get("id") for x in layers] == list(LAYER_IDS[:old_count]):
+            defaults = new_project()["layers"]
+            for i in range(old_count, len(LAYER_IDS)):
+                layers.append(defaults[i])
+            if old_count < 9:
+                for layer in layers[:8]:
+                    layer.setdefault("key_modes", {}).setdefault("K7", "Tap Dance")
+                    slots = layer["actions"].setdefault("K7", {})
+                    slots.setdefault(GESTURES[1], "Layer: NUMBERS")
+            # Existing K5 actions take priority over the new GAME shortcut.
+            # Add the double tap only if K5 was not customized already.
+            for index, layer in enumerate(layers[:old_count]):
+                if index in (5, 6, 8):
+                    continue
+                actions = layer["actions"].setdefault("K5", {})
+                if ("K5" not in layer.get("key_modes", {}) and
+                        actions.get(GESTURES[1], "Unbelegt") == "Unbelegt"):
+                    layer.setdefault("key_modes", {})["K5"] = "Tap Dance"
+                    actions[GESTURES[1]] = "Layer: GAME"
     return p
 
 
@@ -190,11 +216,9 @@ def validate(p):
                 raise ValueError(f"Ungültige Einzel-LED {key}.")
         if not isinstance(layer.get("actions"), dict):
             raise ValueError("App-Tasten fehlen.")
-        if any(k in PROTECTED or k == "K0" for k in layer["actions"]):
-            raise ValueError("Systemgesten sind fest reserviert.")
         modes = layer.get("key_modes", {})
         if not isinstance(modes, dict) or any(
-            name not in {f"K{i}" for i in range(1, 11)} or mode not in KEY_MODES
+            name not in BUTTON_ACTION_KEYS or mode not in KEY_MODES
             for name, mode in modes.items()
         ):
             raise ValueError("Ungültiger Modus für eine Taste.")

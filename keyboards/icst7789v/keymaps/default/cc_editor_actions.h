@@ -2,6 +2,7 @@
 #pragma once
 #include "action.h"
 #include "cc_editor_modifiers.h"
+#include "cc_editor_momentary.h"
 
 typedef struct {
     bool down, holding;
@@ -94,10 +95,7 @@ static void omp_emit(uint16_t code, bool pressed) {
         return;
     }
     if (IS_QK_MOMENTARY(code)) {
-        if (QK_MOMENTARY_GET_LAYER(code) < omp_profile.layer_count) {
-            if (pressed) layer_on(QK_MOMENTARY_GET_LAYER(code));
-            else layer_off(QK_MOMENTARY_GET_LAYER(code));
-        }
+        omp_momentary_event(OMP_KEYS, QK_MOMENTARY_GET_LAYER(code), pressed);
         return;
     }
     if (IS_QK_TOGGLE_LAYER(code)) {
@@ -111,6 +109,14 @@ static void omp_emit(uint16_t code, bool pressed) {
         .event = {.key = {.row = 0, .col = 0}, .pressed = pressed, .time = timer_read(), .type = KEY_EVENT},
     };
     process_action(&record, action_for_keycode(code));
+}
+
+// Momentary actions belong to their physical key, rather than a shared
+// keycode reference: a second held key may revisit an outer target layer.
+static void omp_key_emit(uint8_t index, uint16_t code, bool pressed) {
+    if (IS_QK_MOMENTARY(code))
+        omp_momentary_event(index, QK_MOMENTARY_GET_LAYER(code), pressed);
+    else omp_emit(code, pressed);
 }
 
 static bool omp_macro_code(uint16_t code) {
@@ -169,7 +175,7 @@ static void cc_fixed_release_all(void);
 static void omp_release_all(void) {
     cc_fixed_release_all();
     for (uint8_t i = 0; i < OMP_KEYS; ++i) {
-        if (omp_keys[i].holding) omp_emit(omp_keys[i].held_code, false);
+        if (omp_keys[i].holding) omp_key_emit(i, omp_keys[i].held_code, false);
         memset(&omp_keys[i], 0, sizeof(omp_keys[i]));
     }
     omp_macro_stop();
@@ -177,6 +183,7 @@ static void omp_release_all(void) {
     if (omp_tap_active) omp_emit(omp_tap_active, false);
     omp_tap_active = 0;
     omp_tap_head = omp_tap_tail = 0;
+    omp_momentary_release_all();
     omp_down_mask = 0;
     omp_mod_release_all();
 }
@@ -226,7 +233,7 @@ static bool omp_key_event(uint8_t index, bool pressed) {
             else {
                 state->holding = true;
                 state->held_code = code;
-                omp_emit(code, true);
+                omp_key_emit(index, code, true);
             }
         } else if (state->key.mode == 2) {
             uint8_t *next = &omp_cycles[state->layer][index];
@@ -245,7 +252,7 @@ static bool omp_key_event(uint8_t index, bool pressed) {
         state->down = false;
         omp_down_mask &= ~(1u << index);
         if (state->holding) {
-            omp_emit(state->held_code, false);
+            omp_key_emit(index, state->held_code, false);
             state->holding = false;
             state->taps = 0;
         } else if (state->key.mode == 1) {
@@ -272,7 +279,7 @@ static void omp_actions_tick(void) {
             if (omp_macro_code(s->held_code)) {
                 omp_tap(s->held_code);
                 s->held_code = KC_NO;
-            } else omp_emit(s->held_code, true);
+            } else omp_key_emit(index, s->held_code, true);
             omp_last_gesture = 5;
             cc_dirty = true;
         } else if (!s->down && s->taps && timer_elapsed(s->released_at) >= s->key.term) {

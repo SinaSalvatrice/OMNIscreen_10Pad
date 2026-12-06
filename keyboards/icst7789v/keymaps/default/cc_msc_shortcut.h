@@ -11,11 +11,12 @@ static uint32_t cc_msc_combo_at;
 
 static bool cc_msc_available(void) {
     // K10 can join K0 even if K0 alone already opened the system menu.
-    return !cc_eeprom_confirm && !cc_matrix_test_view &&
+    return !omp_enabled && !cc_eeprom_confirm && !cc_matrix_test_view &&
            (!cc_on_menu_screen() || (cc_internal_mode == 1 && cc_internal_skip_k0_release));
 }
 
 static bool cc_msc_reserve_matrix_key(uint8_t row, uint8_t col, bool pressed) {
+    if (omp_enabled) return false;
     if (row != cc_matrix_row[9] || col != cc_matrix_col[9]) return false;
     if (pressed && !gpio_read_pin(K0_SW) && gpio_read_pin(ENCODER_SW) && cc_msc_available())
         cc_msc_k10_reserved = true;
@@ -25,6 +26,7 @@ static bool cc_msc_reserve_matrix_key(uint8_t row, uint8_t col, bool pressed) {
 }
 
 static bool cc_msc_shortcut(bool k0_down, bool encoder_down) {
+    if (omp_enabled) return false;
     const bool k10_down = matrix_is_on(cc_matrix_row[9], cc_matrix_col[9]);
     if (!cc_msc_combo && (!k0_down || !k10_down || encoder_down || !cc_msc_available())) return false;
     if (!cc_msc_combo) {

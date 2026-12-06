@@ -139,7 +139,7 @@ static bool cc_ui_menu_key(uint8_t index, bool pressed) {
 }
 
 static bool omp_device_action(uint16_t code, bool pressed) {
-    if (code < OMP_ACTION_LAYERS || code > OMP_ACTION_SETTINGS) return false;
+    if (code < OMP_ACTION_LAYERS || code > OMP_ACTION_RELEASE_INPUTS) return false;
     if (!pressed || cc_tester_active || code == OMP_ACTION_NONE) return true;
     // Only four protected screens are supported. Legacy app actions no longer
     // inject alternate screens over the physical-key navigation.
@@ -160,6 +160,13 @@ static bool omp_device_action(uint16_t code, bool pressed) {
             cc_internal_selected = 0;
             cc_internal_confirm = 255;
             cc_dirty = true;
+            break;
+        case OMP_ACTION_MASS_STORAGE:
+            cc_release_host_inputs();
+            cc_msc_requested = true;
+            break;
+        case OMP_ACTION_RELEASE_INPUTS:
+            cc_release_host_inputs();
             break;
         case OMP_ACTION_EEPROM:
             cc_internal_mode = 1;
@@ -234,6 +241,9 @@ static uint16_t cc_k9_pressed_at = 0;
 static uint16_t cc_k9_released_at = 0;
 
 static bool cc_handle_fixed_modifier(uint8_t slot, bool pressed) {
+    // When the App profile is active, MEDIA and GAME use their editable
+    // K5/K9/K10 actions. A modifier pressed on another layer still releases.
+    if (omp_enabled) return false; // App bindings own every key base.
     uint16_t code = pressed ? omp_fixed_base_code(cc_active, cc_light_keys[slot]) :
                               cc_fixed_base_down[slot];
     if (code == KC_NO) return false;
@@ -245,7 +255,9 @@ static bool cc_handle_fixed_modifier(uint8_t slot, bool pressed) {
         return true;
     }
     omp_mod_update(omp_mod_mask(code), pressed);
-    if (code != KC_LCTL) return true;
+    // Only physical K9 may perform the protected Ctrl double tap.
+    // GAME assigns Ctrl to K10 and must never jump to CCSTUDIO on two crouches.
+    if (code != KC_LCTL || cc_light_keys[slot] != 8u) return true;
 
     if (pressed) {
         cc_k9_second = cc_k9_armed && timer_elapsed(cc_k9_released_at) <= CC_K9_DOUBLE_TAP_MS;
@@ -344,25 +356,25 @@ static void cc_k0_update(bool changed) {
     }
 }
 
-static uint16_t cc_encoder_pressed_at;
-static bool cc_encoder_pressed_in_layer;
+// A GPIO button press retains ownership until release, even if its action
+// opens a menu and releases all host inputs in the meantime.
+static uint8_t cc_profile_aux_owned;
+static bool cc_profile_button_event(uint8_t index, bool pressed) {
+    const uint8_t mask = 1u << (index - 10u);
+    if (!pressed && (cc_profile_aux_owned & mask)) {
+        cc_profile_aux_owned &= ~mask;
+        if (omp_keys[index].down) omp_key_event(index, false);
+        return true;
+    }
+    if (!omp_enabled || cc_on_menu_screen()) return false;
+    if (pressed) cc_profile_aux_owned |= mask;
+    omp_key_event(index, pressed);
+    return true;
+}
+
 static void cc_encoder_button_action(void) {
     const bool pressed = !cc_encoder_button.stable;
-    if (pressed) {
-        cc_encoder_pressed_at = timer_read();
-        cc_encoder_pressed_in_layer = !cc_on_menu_screen();
-        // Delay the click until release so a long hold cannot perform an action.
-        if (cc_encoder_pressed_in_layer) return;
-    } else if (cc_encoder_pressed_in_layer) {
-        cc_encoder_pressed_in_layer = false;
-        if (timer_elapsed(cc_encoder_pressed_at) >= 620u) {
-            cc_release_host_inputs();
-            cc_open_layer_list();
-        } else {
-            cc_encoder_press_action();
-        }
-        return;
-    }
+    if (cc_profile_button_event(10, pressed)) return;
     if (cc_internal_mode) {
         if (!pressed) cc_internal_press(cc_internal_selected);
         return;
@@ -371,20 +383,8 @@ static void cc_encoder_button_action(void) {
         if (!pressed) cc_activate_layer(cc_preview);
         return;
     }
+    // Standalone NAV/TEXT press+turn functions need the press immediately.
     if (cc_user_encoder_push(pressed)) return;
-    bool custom = false;
-    if (omp_enabled && !cc_matrix_test_view && !cc_menu_view) {
-        const omp_key_t *key = &omp_profile.layers[cc_active].keys[10];
-        uint8_t slots = key->mode == 0 ? 1 : key->mode == 1 ? 5 : 4;
-        for (uint8_t i = 0; i < slots; ++i)
-            if (key->codes[i] > KC_TRNS) { custom = true; break; }
-    }
-    if (omp_keys[10].down || (omp_enabled && !cc_matrix_test_view &&
-                              !cc_menu_view && custom)) {
-        omp_key_event(10, pressed);
-        return;
-    }
-    // Built-in clicks fire on release; this makes K0+PUSH race-free.
     if (!pressed) cc_encoder_press_action();
 }
 
@@ -431,6 +431,7 @@ static uint8_t cc_light_pending, cc_light_suppressed;
 static bool cc_light_push_active, cc_light_turn_release;
 
 static bool cc_light_action(bool push, bool clockwise) {
+    if (omp_enabled) return false; // No reserved chords in the App profile.
     uint8_t keys = 0;
     for (uint8_t i = 0; i < ARRAY_SIZE(cc_light_keys); ++i) {
         const uint8_t key = cc_light_keys[i];
@@ -484,7 +485,6 @@ static void cc_release_host_inputs(void) {
     memset(cc_td, 0, sizeof(cc_td));
     cc_k9_down = cc_k9_armed = cc_k9_second = false;
     cc_nav_alt_down = cc_enc_down = cc_enc_moved = false;
-    cc_encoder_pressed_in_layer = false;
     cc_light_suppressed |= cc_light_pending;
     cc_light_pending = 0;
 #ifndef NO_ACTION_ONESHOT
@@ -506,6 +506,7 @@ static void cc_release_host_inputs(void) {
 
 // Physical K5 + K9 + K10: independent of layer, profile and gesture bindings.
 static bool cc_panic_tick(void) {
+    if (omp_enabled) return false; // K5+K9+K10 remain ordinary user keys.
     bool all = true, any = false;
     for (uint8_t i = 0; i < ARRAY_SIZE(cc_light_keys); ++i) {
         const uint8_t key = cc_light_keys[i];
@@ -613,6 +614,15 @@ void matrix_scan_user(void) {
             }
         }
     }
+    if (omp_enabled) {
+        if (k0_changed && !cc_profile_button_event(11, !cc_k0.stable) && cc_k0.stable) {
+            if (cc_internal_mode) cc_menu_back();
+            else if (cc_matrix_test_view) cc_matrix_test_exit();
+            else cc_open_home();
+        }
+        if (encoder_changed) cc_encoder_button_action();
+        return;
+    }
     if (!cc_k0.stable && !cc_encoder_button.stable && !cc_light_push_active) {
         if (!combo_latched) {
             combo_latched = true;
@@ -704,6 +714,12 @@ static bool cc_matrix_key_event(uint8_t row, uint8_t col, bool pressed) {
     }
     for (uint8_t i = 0; i < CC_KEY_COUNT; ++i) {
         if (cc_matrix_row[i] != row || cc_matrix_col[i] != col) continue;
+        // Release the binding captured on key-down, even if its momentary
+        // target has a fixed modifier or a system screen now owns the input.
+        if (!pressed && omp_enabled && omp_keys[i].down) {
+            omp_key_event(i, false);
+            return false;
+        }
         if (cc_ui_menu_key(i, pressed)) return false;
         if (pressed) {
             cc_next_trigger(CC_NEXT_KEY);
@@ -750,8 +766,16 @@ static bool cc_matrix_key_event(uint8_t row, uint8_t col, bool pressed) {
 }
 
 static bool cc_light_immediate_modifier(uint8_t key) {
-    if (cc_on_menu_screen() || cc_active == CC_MACRO_LAYER || cc_active == CC_RGB_LAYER)
-        return false;
+    if (cc_on_menu_screen()) return false;
+    if (omp_enabled) return true; // All configured holds start on physical press.
+    // MEDIA/GAME override the legacy fixed base at these positions.
+    if (omp_enabled && (cc_active == 7u || cc_active == CC_GAME_LAYER ||
+                        !omp_fixed_base_code(cc_active, key))) {
+        const omp_key_t *binding = &omp_profile.layers[cc_active].keys[key];
+        if ((binding->mode == 0 && IS_QK_MOMENTARY(binding->codes[0])) ||
+            (binding->mode == 1 && IS_QK_MOMENTARY(binding->codes[4]))) return true;
+    }
+    if (cc_active == CC_MACRO_LAYER || cc_active == CC_RGB_LAYER) return false;
     if (cc_fixed_binding(key)) return true;
     if (key == 4) return true; // K5 keeps its normal, immediate Shift behavior.
     if (key == 8) return cc_active != CC_TEXT_LAYER && cc_active != 4;

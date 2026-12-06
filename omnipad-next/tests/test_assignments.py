@@ -33,6 +33,7 @@ class MockDevice(Usb):
             response[7] = self.profile is not None
             struct.pack_into("<HI", response, 9, PROFILE_SIZE, self.generation)
             response[16] = self.features
+            response[17] = 7  # Current editable-control/momentary firmware.
         elif cmd == 0x72:
             offset, size = struct.unpack_from("<HB", raw, 3)
             response[6:6 + size] = self.profile[offset:offset + size]

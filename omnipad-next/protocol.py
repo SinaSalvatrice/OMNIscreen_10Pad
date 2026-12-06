@@ -84,11 +84,14 @@ class LiveInputs:
 
 
 def prepare_lighting(project):
-    if len(project["layers"]) != MATRIX_LAYERS:
-        raise ProtocolError("Die Firmware hat neun Layer.")
+    if len(project["layers"]) not in (MATRIX_LAYERS, MATRIX_LAYERS + 1):
+        raise ProtocolError("Unerwartete Layer-Anzahl für das LED-Profil.")
+    # MZ05 has room for nine independent lighting profiles. The tenth
+    # (GAME) currently displays DEFAULT lighting on the device. Never write
+    # a fabricated tenth profile over the stored palette/brightness bytes.
     records = {}
     colors = bytearray(COLOR_BYTES)
-    for layer_id, layer in enumerate(project["layers"]):
+    for layer_id, layer in enumerate(project["layers"][:MATRIX_LAYERS]):
         matrix, frame = (layer["groups"][group] for group in BASE_GROUPS)
         matrix_reaction, frame_reaction = (group_reaction(layer, group) for group in BASE_GROUPS)
         for i, group in enumerate(SUBZONES):
@@ -225,6 +228,8 @@ class Usb:
         size, generation = struct.unpack_from("<HI", info, 9)
         if info[3:7] != b"OMP2" or size not in (PROFILE_SIZE, SD_PROFILE_SIZE):
             raise UnsupportedFirmware("Die Firmware unterstützt dieses Tastenprofil nicht.")
+        if not info[17] & 4:
+            raise UnsupportedFirmware("Für frei belegbare Tasten, K0 und Encoder-Halten bitte die neue UF2 flashen.")
         sd_enabled = size == SD_PROFILE_SIZE and bool(info[16] & 128)
         if migrate_sd and not sd_enabled:
             raise UnsupportedFirmware("Bitte die Firmware mit der SD-Dateiverwaltung flashen.")
@@ -235,7 +240,8 @@ class Usb:
         if card is not None:
             card.cancel = cancel
         payload = profile_with_assignments(project, current, encoder_push=bool(info[16] & 32),
-                                           sd_enabled=sd_enabled, card=card, fixed_gestures=bool(info[17] & 1))
+                                           sd_enabled=sd_enabled, card=card, fixed_gestures=bool(info[17] & 1),
+                                           momentary_layers=bool(info[17] & 2))
         if migrate_sd:
             payload = self.migrate_sd_macros(payload, entries, card, cancel)
         if card is not None:
@@ -332,7 +338,8 @@ class Usb:
                          + payload.tints[PALETTE_OFFSET:])
         if layer is not None:
             if not 0 <= layer < MATRIX_LAYERS:
-                raise ProtocolError("Invalid lighting layer.")
+                raise ProtocolError("GAME verwendet am Pad derzeit die DEFAULT-Beleuchtung. "
+                                    "Die GAME-LED-Einstellungen bleiben im PC-Projekt.")
             if stored_version != LIGHTING_VERSION:
                 raise ProtocolError("Einmalig alle Layer speichern, um das LED-Speicherformat zu aktualisieren.")
             selected = {(layer, z) for z in range(len(SUBZONES))}

@@ -17,7 +17,7 @@
 #    include "rgblight.h"
 #endif
 
-// Seven real QMK layers. VIA writes each layer's keycodes independently to EEPROM.
+// Ten real QMK layers. VIA writes each layer's keycodes independently to EEPROM.
 // K5/K9/K10 are physical fixed modifiers (handled in process_record_user).
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [0] = LAYOUT(LCTL(LALT(KC_1)), LCTL(LALT(KC_2)), LCTL(LALT(KC_3)), LCTL(LALT(KC_4)), KC_LSFT, LCTL(LALT(KC_6)), LCTL(LALT(KC_7)), LCTL(LALT(KC_8)), KC_LCTL, KC_LALT),
@@ -29,6 +29,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [6] = LAYOUT(UG_TOGG, UG_HUED, UG_HUEU, KC_NO, KC_NO, UG_VALD, UG_VALU, UG_SPDU, KC_NO, KC_NO),
     [7] = LAYOUT(KC_MUTE, KC_VOLD, KC_VOLU, KC_MSTP, KC_LSFT, KC_MPRV, KC_MNXT, KC_MPLY, KC_LCTL, KC_LALT),
     [8] = LAYOUT(KC_1, KC_2, KC_3, KC_4, KC_5, KC_6, KC_7, KC_8, KC_9, KC_0),
+    [9] = LAYOUT(KC_R, KC_Q, KC_W, KC_E, KC_LSFT, KC_A, KC_S, KC_D, KC_SPC, KC_LCTL),
 };
 
 // VIA-compatible independently editable rotation per layer.
@@ -42,6 +43,7 @@ const uint16_t PROGMEM encoder_map[][NUM_ENCODERS][NUM_DIRECTIONS] = {
     [6] = { ENCODER_CCW_CW(KC_NO, KC_NO) },
     [7] = { ENCODER_CCW_CW(KC_MPRV, KC_MNXT) },
     [8] = { ENCODER_CCW_CW(MS_WHLU, MS_WHLD) },
+    [9] = { ENCODER_CCW_CW(MS_WHLU, MS_WHLD) },
 };
 
 #define LCD_SCK   GP2

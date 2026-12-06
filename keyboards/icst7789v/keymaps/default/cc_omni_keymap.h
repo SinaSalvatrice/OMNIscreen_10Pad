@@ -7,6 +7,7 @@
 
 #define CC_MEDIA_LAYER 7
 #define CC_NUMBERS_LAYER 8
+#define CC_GAME_LAYER 9
 #define CC_RGB_LAYER 6
 #define CC_TEXT_LAYER 3
 #define CC_NAV_LAYER 2
@@ -236,7 +237,8 @@ static void cc_single_tap(uint8_t index, uint8_t origin, uint16_t code) {
     if (code != KC_NO && code != KC_TRNS) tap_code16(code);
 }
 static bool cc_td_event(uint8_t index, bool pressed) {
-    if (cc_internal_mode || index >= CC_KEY_COUNT || cc_active == CC_NUMBERS_LAYER) return false;
+    if (cc_internal_mode || index >= CC_KEY_COUNT || cc_active == CC_NUMBERS_LAYER ||
+        cc_active == CC_GAME_LAYER) return false;
     if (index == 8 && cc_active != 4 && cc_active != CC_MACRO_LAYER) return false;
     if (index != 8 && cc_td_dest[index] == 255) return false;
     cc_td_t *s = &cc_td[index];

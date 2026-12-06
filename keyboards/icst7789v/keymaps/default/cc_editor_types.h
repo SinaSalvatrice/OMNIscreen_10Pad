@@ -11,7 +11,8 @@
 static uint16_t omp_fixed_base_code(uint8_t layer, uint8_t index) {
     if (layer == 5 || layer == 6 || layer == 8) return KC_NO;
     if (index == 4) return KC_LSFT;
-    if (index == 8 && layer != 4) return layer == 3 ? KC_SPC : KC_LCTL;
+    if (index == 8 && layer != 4) return (layer == 3 || layer == 9) ? KC_SPC : KC_LCTL;
+    if (index == 9 && layer == 9) return KC_LCTL;
     if (index == 9 && layer != 3) return KC_LALT;
     return KC_NO;
 }
@@ -43,6 +44,7 @@ enum {
     OMP_ACTION_MENU, OMP_ACTION_HOME, OMP_ACTION_ENCODER_MODE,
     OMP_ACTION_HELP, OMP_ACTION_COLORS, OMP_ACTION_EEPROM, OMP_ACTION_NONE,
     OMP_ACTION_NAVIGATION, OMP_ACTION_DETAILS, OMP_ACTION_SETTINGS,
+    OMP_ACTION_MASS_STORAGE, OMP_ACTION_RELEASE_INPUTS,
 };
 
 typedef struct __attribute__((packed)) {

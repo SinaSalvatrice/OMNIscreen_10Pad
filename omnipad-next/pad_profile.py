@@ -5,7 +5,8 @@ import struct
 import unicodedata
 
 from key_actions import (BUILTINS, DEFAULT_ACTION, DISPLAY_SHORTCUTS, InternalMacroCapacityError, KEY_MODES, LEGACY_EMPTY,
-                         LIBRARY_PREFIX, MACRO_BYTES, MACRO_CODE, MACRO_SLOTS, NO_ACTION, compile_entry)
+                         LIBRARY_PREFIX, MACRO_BYTES, MACRO_CODE, MACRO_SLOTS, NO_ACTION, compile_entry,
+                         MOMENTARY_LAYER, momentary_allowed, BUTTON_ACTION_KEYS, SYSTEM_ACTIONS)
 from model import GESTURES, LAYER_DATA
 
 PROFILE_SIZE = 6124
@@ -23,6 +24,7 @@ MACRO_POOL = MACRO_TABLE + MACRO_SLOTS * 4
 TO_LAYER = 0x5200
 DEFAULT_DOUBLE = (1, 2, 3, 4, None, 7, 8, 5, 0, None)
 KEY_NAMES = tuple(f"K{i}" for i in range(1, 11))
+BUTTON_NAMES = BUTTON_ACTION_KEYS
 ROTATION_ACTIONS = ("Encoder links", "Encoder rechts")
 SLIDER_ACTIONS = ("Regler runter", "Regler hoch")
 FIRMWARE_KEYS = {
@@ -57,13 +59,22 @@ def packed_text(text, length):
 
 
 def factory_key(layer, index, spec):
+    if index == 11:
+        return KEY.pack(1, 240, 0, SYSTEM_ACTIONS["System: Startansicht"],
+                        SYSTEM_ACTIONS["System: Matrixtester"], 0,
+                        SYSTEM_ACTIONS["System: Einstellungen"], packed_text("K0", 12))
     if index >= 10:
         code = firmware_code(spec["encoder"]["press"]) if index == 10 else 0
         return KEY.pack(0, 180, code, 0, 0, 0, 0, packed_text("PUSH" if index == 10 else "K0", 12))
     key = spec["keys"][index]
     code = firmware_code(key["tap"])
-    target = None if layer == 8 else DEFAULT_DOUBLE[index]
-    if index == 8 and layer not in (4, 5):
+    if index == 4 and layer not in (5, 6, 8):
+        # K5 keeps immediate Shift and also offers an independent second tap.
+        target = 1 if layer == 9 else 9
+        return KEY.pack(1, 240, 0xE1, TO_LAYER + target,
+                        0, 0, 0xE1, packed_text("SHIFT", 12))
+    target = None if layer in (8, 9) else DEFAULT_DOUBLE[index]
+    if index == 8 and layer not in (4, 5, 9):
         target = None  # Immediate Ctrl double-tap is handled by firmware.
     return KEY.pack(int(target is not None), 180, code, TO_LAYER + target if target is not None else 0,
                     0, 0, code if target is not None else 0, packed_text(key["label"], 12))
@@ -111,24 +122,17 @@ FIXED_LABELS = {0xE1: "Umschalt", 0xE0: "Strg", 0xE2: "Alt", 0x2C: "Leertaste"}
 
 
 def fixed_key_code(layer, key):
-    if layer in (5, 6, 8):
-        return 0
-    if key == "K5":
-        return 0xE1
-    if key == "K9" and layer != 4:
-        return 0x2C if layer == 3 else 0xE0
-    if key == "K10" and layer != 3:
-        return 0xE2
+    # Kept for older callers; no key base is locked in OmniPad Next.
     return 0
 
-
-def fixed_double(code):
-    return TO_LAYER if code == 0xE0 else 0
+def fixed_double(code, layer=None, key=None):
+    if code == 0xE1 and key == "K5":
+        return TO_LAYER + (1 if layer == 9 else 9)
+    return TO_LAYER if code == 0xE0 and key == "K9" else 0
 
 
 def locked_key(layer, key, gesture=GESTURES[0]):
-    return key in ("K0", "Zusatzbutton") or bool(fixed_key_code(layer, key) and gesture == GESTURES[0])
-
+    return False
 
 def inferred_mode(actions):
     return "Tap Dance" if any(actions.get(gesture, LEGACY_EMPTY) not in
@@ -142,26 +146,29 @@ def key_display_state(project, layer, key):
     modes = target.get("key_modes", {})
     spec = LAYER_DATA["layers"][layer]
     names = {entry["id"]: entry["name"] for entry in project.get("library", [])}
-    if key == "K0":
-        return "System", [("Lang", "Settings"), (GESTURES[2], "Matrixtester")]
     factory_codes = (0,) * 5
     factory_labels = {}
     fixed = fixed_key_code(layer, key)
     inherited = key not in modes and all(v == LEGACY_EMPTY for v in slots.values())
-    if key in KEY_NAMES or key == "Encoder kurz":
-        index = KEY_NAMES.index(key) if key in KEY_NAMES else 10
+    if key in BUTTON_NAMES:
+        index = BUTTON_NAMES.index(key)
         factory = KEY.unpack(factory_key(layer, index, spec))
         factory_codes = factory[2:7]
         if index < 10:
             factory_labels[0] = spec["keys"][index]["label"]
             factory_labels[4] = factory_labels[0]
         if fixed:
-            factory_codes = (fixed, fixed_double(fixed), 0, 0, 0)
+            factory_codes = (fixed, fixed_double(fixed, layer, key), 0, 0, 0)
             factory_labels[0] = FIXED_LABELS[fixed]
-            mode = "Tap Dance" if modes.get(key) == "Tap Dance" else "Direkt"
-            inherited = mode == "Direkt"
+            mode = ("Tap Dance" if modes.get(key) == "Tap Dance" or
+                    (key not in modes and factory[0] == FIXED_DANCE_MODE) else "Direkt")
+            inherited = key not in modes and all(v == LEGACY_EMPTY for v in slots.values())
         else:
-            mode = KEY_MODES[factory[0]] if inherited else modes.get(key, inferred_mode(slots))
+            # Previously shipped GAME/MEDIA profiles may inherit the old
+            # fixed-dance Shift default; present it as editable Tap Dance.
+            default_mode = ("Tap Dance" if factory[0] == FIXED_DANCE_MODE
+                            else KEY_MODES[factory[0]])
+            mode = default_mode if inherited else modes.get(key, inferred_mode(slots))
     else:
         mode = "Direkt"
         if key in ROTATION_ACTIONS:
@@ -187,16 +194,15 @@ def key_display_state(project, layer, key):
         elif (value == DEFAULT_ACTION or fixed and value == LEGACY_EMPTY) and mode == "Tap Dance":
             label = code_label(factory_codes[i], i)
         elif value in (LEGACY_EMPTY, DEFAULT_ACTION):
-            label = code_label(factory_codes[0], 0) if i == 0 and mode != "Durchschalten" else NO_ACTION
+            label = (code_label(factory_codes[i], i) if i == 4 and mode == "Tap Dance" else
+                     code_label(factory_codes[0], 0) if i == 0 and mode != "Durchschalten" else NO_ACTION)
         elif value.startswith(LIBRARY_PREFIX):
             label = names.get(value[len(LIBRARY_PREFIX):], "Fehlender Bibliothekseintrag")
         else:
             label = value
         rows.append((gesture, label))
-    if fixed_double(fixed) and mode == "Direkt":
-        rows.append((GESTURES[1], code_label(fixed_double(fixed), 1)))
-    if key == "Encoder kurz":
-        rows.append(("Lang", "Layerliste"))
+    if fixed_double(fixed, layer, key) and mode == "Direkt":
+        rows.append((GESTURES[1], code_label(fixed_double(fixed, layer, key), 1)))
     return mode, rows
 
 
@@ -220,16 +226,19 @@ def internal_macros(profile):
 
 
 def profile_with_assignments(project, existing=None, *, encoder_push=False, sd_enabled=False,
-                             card=None, fixed_gestures=False):
+                             card=None, fixed_gestures=False, momentary_layers=False):
     base = factory_profile()
     if existing is not None:
         if len(existing) not in (PROFILE_SIZE, SD_PROFILE_SIZE) or existing[:4] != b"OMP2" or not 8 <= existing[4] <= MAX_LAYERS:
             raise ValueError("Das gespeicherte Geräteprofil hat eine andere Layer-Struktur.")
         profile = bytearray(existing)
-        if profile[4] == 8:
-            start = 8 + 8 * LAYER_SIZE
-            profile[start:start + LAYER_SIZE] = base[start:start + LAYER_SIZE]
-            profile[4] = 9
+        # Append new firmware layers without overwriting existing assignments,
+        # snippets, or the user's extra QMK/SD profile data.
+        if profile[4] < len(LAYER_DATA["layers"]):
+            for new_layer in range(profile[4], len(LAYER_DATA["layers"])):
+                start = 8 + new_layer * LAYER_SIZE
+                profile[start:start + LAYER_SIZE] = base[start:start + LAYER_SIZE]
+            profile[4] = len(LAYER_DATA["layers"])
     else:
         profile = bytearray(base)
     if sd_enabled and len(profile) == PROFILE_SIZE:
@@ -255,35 +264,27 @@ def profile_with_assignments(project, existing=None, *, encoder_push=False, sd_e
         start = 8 + layer * LAYER_SIZE
         actions = config["actions"]
         modes = config.get("key_modes", {})
-        for index, name in enumerate((*KEY_NAMES, "Encoder kurz")):
+        for index, name in enumerate(BUTTON_NAMES):
             slots = actions.get(name, {})
             offset = start + KEY_OFFSET + index * KEY.size
-            fixed = fixed_key_code(layer, name)
-            if fixed:
-                if modes.get(name) == "Tap Dance":
-                    if not fixed_gestures:
-                        raise ValueError("Für Tap Dance auf fest belegten Tasten braucht das Pad die aktuelle Firmware.")
-                    term = 240 if fixed_double(fixed) else KEY.unpack_from(base, offset)[1]
-                    profile[offset:offset + KEY.size] = KEY.pack(
-                        FIXED_DANCE_MODE, term, fixed, 0, 0, 0, 0, packed_text(FIXED_LABELS[fixed], 12))
-                    for slot in range(1, len(GESTURES)):
-                        default = fixed_double(fixed) if slot == 1 else 0
-                        set_action(offset + 3 + 2 * slot, slots.get(GESTURES[slot]), default)
-                elif modes.get(name) == "Direkt" and profile[offset] == FIXED_DANCE_MODE:
-                    profile[offset:offset + KEY.size] = base[offset:offset + KEY.size]
-                continue
             if name not in modes and all(v == LEGACY_EMPTY for v in slots.values()):
+                # Earlier firmware ignored K0's empty direct profile record.
+                # Migrate that record to the editable defaults, preserving any
+                # actual custom device binding.
+                previous = KEY.unpack_from(profile, offset)
+                if name == "K0" and previous[0] == 0 and not any(previous[2:7]):
+                    profile[offset:offset + KEY.size] = base[offset:offset + KEY.size]
                 continue
             if name == "Encoder kurz" and not encoder_push:
                 raise ValueError("Für eine eigene Aktion am Encoder-Druck braucht das Pad die aktuelle Firmware.")
             factory = KEY.unpack_from(base, offset)
-            mode = KEY_MODES.index(modes.get(name, inferred_mode(slots))) if index < 10 else 0
+            mode = KEY_MODES.index(modes.get(name, inferred_mode(slots)))
             active = (1, 5, 4)[mode]
             profile[offset:offset + KEY.size] = KEY.pack(mode, factory[1], 0, 0, 0, 0, 0, b"")
             label = ""
             for slot in range(active):
                 value = slots.get(GESTURES[slot])
-                default = factory[2] if slot == 0 and mode != 2 else 0
+                default = factory[2] if slot == 0 and mode != 2 else factory[6] if slot == 4 and mode == 1 else 0
                 if value == DEFAULT_ACTION and mode == 1:
                     default = factory[2 + slot]
                 action_offset = offset + 3 + 2 * slot
@@ -309,6 +310,29 @@ def profile_with_assignments(project, existing=None, *, encoder_push=False, sd_e
             profile[start + SLIDER_OFFSET] = 1
             for index, (value, default) in enumerate(zip(slider, level_slider(layer))):
                 set_action(start + SLIDER_OFFSET + 4 + index * 2, value, default)
+
+    # MO needs a real physical release; synthetic taps (encoder, slider,
+    # cycle and fixed-base extra gestures) cannot provide a held layer.
+    for layer in range(profile[4]):
+        start = 8 + layer * LAYER_SIZE
+        for index in range(12):
+            key = KEY.unpack_from(profile, start + KEY_OFFSET + index * KEY.size)
+            for slot, code in enumerate(key[2:7]):
+                if not MOMENTARY_LAYER <= code < MOMENTARY_LAYER + 32:
+                    continue
+                if code - MOMENTARY_LAYER >= profile[4]:
+                    raise ValueError("Der Momentary-Ziel-Layer fehlt im Geräteprofil.")
+                mode = KEY_MODES[key[0]] if key[0] < len(KEY_MODES) else "System"
+                if not momentary_allowed(BUTTON_NAMES[index], mode, GESTURES[slot]):
+                    raise ValueError("Momentary Layer ist nur auf Tasten im Modus "
+                                     "Direkt oder bei Tap Dance unter Halten möglich.")
+        for relative in (ENCODER_OFFSET, ENCODER_OFFSET + 2, SLIDER_OFFSET + 4, SLIDER_OFFSET + 6):
+            code = U16.unpack_from(profile, start + relative)[0]
+            if MOMENTARY_LAYER <= code < MOMENTARY_LAYER + 32:
+                raise ValueError("Momentary Layer benötigt eine gehaltene Taste, keinen Encoder oder Regler.")
+    if not momentary_layers and any(MOMENTARY_LAYER <= U16.unpack_from(profile, offset)[0] < MOMENTARY_LAYER + 32
+                                    for offset in action_offsets(profile)):
+        raise ValueError("Für Momentary Layer braucht das Pad die aktuelle Firmware. Bitte zuerst die neue UF2 flashen.")
 
     macros = internal_macros(existing) if existing is not None else {}
     codes = tuple(U16.unpack_from(profile, offset)[0] for offset in action_offsets(profile))

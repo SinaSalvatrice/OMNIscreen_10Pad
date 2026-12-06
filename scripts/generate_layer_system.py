@@ -29,7 +29,7 @@ def icon_rows(layer):
 
 def validate(data):
     layers = data["layers"]
-    assert len(layers) == 9 and [l["id"] for l in layers[:2]] == ["CCSTUDIO", "DEFAULT"], "Expected nine ordered VIA layers"
+    assert len(layers) == 10 and [l["id"] for l in layers[:2]] == ["CCSTUDIO", "DEFAULT"] and layers[-1]["id"] == "GAME", "Expected ten ordered VIA layers"
     keys = data["physical_keys"]
     assert data["key_layout"] == [4, 4, 2] and data["key_count"] == 10
     assert data["wide_key"] == 9 and data["tall_key"] == 5
@@ -158,9 +158,9 @@ def main():
         preview(data,0,"cc_studio.svg")
         preview(data,1,"default.svg")
         preview(data,6,"settings.svg")
-        print("Generated nine VIA layer descriptions and screen previews.")
+        print(f"Generated {len(data['layers'])} VIA layer descriptions and screen previews.")
     else:
-        print("Generated nine VIA layer descriptions (preview SVGs unchanged).")
+        print(f"Generated {len(data['layers'])} VIA layer descriptions (preview SVGs unchanged).")
 
 if __name__ == "__main__":
     main()

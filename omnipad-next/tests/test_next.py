@@ -124,9 +124,10 @@ class ModelTests(unittest.TestCase):
             path = Path(tmp) / "project.json"
             save_project(p, path)
             self.assertEqual(load_project(path), p)
-        p["layers"][1]["actions"]["Encoder lang"] = {"1×": "Enter"}
-        with self.assertRaisesRegex(ValueError, "Systemgesten"):
-            validate(p)
+        p["layers"][1]["actions"]["Encoder kurz"]["Halten"] = "Enter"
+        p["layers"][1]["actions"]["K0"]["Halten"] = "Momentary Layer: NAV"
+        p["layers"][1].setdefault("key_modes", {})["K0"] = "Tap Dance"
+        validate(p)
 
 
 class GuiTests(unittest.TestCase):
