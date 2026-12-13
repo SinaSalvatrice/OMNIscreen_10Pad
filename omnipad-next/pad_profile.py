@@ -6,8 +6,8 @@ import unicodedata
 
 from key_actions import (BUILTINS, DEFAULT_ACTION, DISPLAY_SHORTCUTS, InternalMacroCapacityError, KEY_MODES, LEGACY_EMPTY,
                          LIBRARY_PREFIX, MACRO_BYTES, MACRO_CODE, MACRO_SLOTS, NO_ACTION, compile_entry,
-                         MOMENTARY_LAYER, momentary_allowed, BUTTON_ACTION_KEYS, SYSTEM_ACTIONS)
-from model import GESTURES, LAYER_DATA
+                         MOMENTARY_LAYER, momentary_allowed, BUTTON_ACTION_KEYS, SYSTEM_ACTIONS, project_actions)
+from model import GESTURES, LAYER_DATA, layer_spec
 
 PROFILE_SIZE = 6124
 SD_PROFILE_SIZE = PROFILE_SIZE + 4
@@ -54,7 +54,7 @@ def firmware_code(symbol):
 
 
 def packed_text(text, length):
-    ascii_text = unicodedata.normalize("NFKD", text.upper()).encode("ascii", "ignore")
+    ascii_text = unicodedata.normalize("NFKD", text.replace("ß","ss").upper()).encode("ascii", "ignore")
     return ascii_text[:length - 1].ljust(length, b"\0")
 
 
@@ -90,7 +90,11 @@ def level_slider(layer):
     return 0, 0
 
 
-def factory_profile():
+def factory_profile(project=None):
+    if project is not None:
+        from layer_profile import project_factory
+        from slider_settings import apply_calibration
+        return apply_calibration(project,project_factory(project,factory_profile()))
     profile = bytearray(PROFILE_SIZE)
     specs = LAYER_DATA["layers"]
     struct.pack_into("<4s4B", profile, 0, b"OMP2", len(specs), 1, 0, 0)
@@ -144,7 +148,8 @@ def key_display_state(project, layer, key):
     target = project["layers"][layer]
     slots = target["actions"].get(key, {})
     modes = target.get("key_modes", {})
-    spec = LAYER_DATA["layers"][layer]
+    spec = layer_spec(project,layer)
+    base = factory_profile(project)
     names = {entry["id"]: entry["name"] for entry in project.get("library", [])}
     factory_codes = (0,) * 5
     factory_labels = {}
@@ -152,7 +157,7 @@ def key_display_state(project, layer, key):
     inherited = key not in modes and all(v == LEGACY_EMPTY for v in slots.values())
     if key in BUTTON_NAMES:
         index = BUTTON_NAMES.index(key)
-        factory = KEY.unpack(factory_key(layer, index, spec))
+        factory = KEY.unpack_from(base,8+layer*LAYER_SIZE+KEY_OFFSET+index*KEY.size)
         factory_codes = factory[2:7]
         if index < 10:
             factory_labels[0] = spec["keys"][index]["label"]
@@ -181,8 +186,9 @@ def key_display_state(project, layer, key):
     def code_label(code, index):
         if not code:
             return NO_ACTION
-        if TO_LAYER <= code < TO_LAYER + len(LAYER_DATA["layers"]):
-            return "Layer: " + LAYER_DATA["layers"][code-TO_LAYER]["name"]
+        for prefix,first in (("Layer: ",TO_LAYER),("Momentary Layer: ",MOMENTARY_LAYER)):
+            if first<=code<first+len(project["layers"]):
+                return prefix+project["layers"][code-first]["name"]
         if index in factory_labels:
             return factory_labels[index]
         return next((name for name, value in BUILTINS.items() if value == code), f"0x{code:04X}")
@@ -196,6 +202,10 @@ def key_display_state(project, layer, key):
         elif value in (LEGACY_EMPTY, DEFAULT_ACTION):
             label = (code_label(factory_codes[i], i) if i == 4 and mode == "Tap Dance" else
                      code_label(factory_codes[0], 0) if i == 0 and mode != "Durchschalten" else NO_ACTION)
+        elif value.startswith(("Layer: ","Momentary Layer: ")):
+            prefix="Momentary Layer: " if value.startswith("Momentary Layer: ") else "Layer: "
+            identity=value[len(prefix):]
+            label=prefix+next((l["name"] for l in project["layers"] if l["id"]==identity),"Fehlender Layer")
         elif value.startswith(LIBRARY_PREFIX):
             label = names.get(value[len(LIBRARY_PREFIX):], "Fehlender Bibliothekseintrag")
         else:
@@ -227,23 +237,21 @@ def internal_macros(profile):
 
 def profile_with_assignments(project, existing=None, *, encoder_push=False, sd_enabled=False,
                              card=None, fixed_gestures=False, momentary_layers=False):
-    base = factory_profile()
+    base = factory_profile(project)
     if existing is not None:
-        if len(existing) not in (PROFILE_SIZE, SD_PROFILE_SIZE) or existing[:4] != b"OMP2" or not 8 <= existing[4] <= MAX_LAYERS:
+        if len(existing) not in (PROFILE_SIZE,SD_PROFILE_SIZE) or existing[:4]!=b"OMP2" or not 1<=existing[4]<=MAX_LAYERS:
             raise ValueError("Das gespeicherte Geräteprofil hat eine andere Layer-Struktur.")
-        profile = bytearray(existing)
-        # Append new firmware layers without overwriting existing assignments,
-        # snippets, or the user's extra QMK/SD profile data.
-        if profile[4] < len(LAYER_DATA["layers"]):
-            for new_layer in range(profile[4], len(LAYER_DATA["layers"])):
-                start = 8 + new_layer * LAYER_SIZE
-                profile[start:start + LAYER_SIZE] = base[start:start + LAYER_SIZE]
-            profile[4] = len(LAYER_DATA["layers"])
+        from layer_profile import merge_layers
+        profile=merge_layers(project,existing,base)
     else:
-        profile = bytearray(base)
+        profile=bytearray(base)
+    from slider_settings import apply_calibration
+    apply_calibration(project,profile)
+    action_codes=project_actions(project["layers"])
     if sd_enabled and len(profile) == PROFILE_SIZE:
         profile.extend(bytes(4))
-    library = {entry["id"]: entry for entry in project.get("library", [])}
+    from workflow import resolve_entry
+    library = {entry["id"]: resolve_entry(entry,action_codes) for entry in project.get("library", [])}
     pending = {}
 
     def set_action(offset, value, factory=0):
@@ -256,7 +264,7 @@ def profile_with_assignments(project, existing=None, *, encoder_push=False, sd_e
             pending[offset] = identifier
             code = 0
         else:
-            code = BUILTINS[value]
+            code = action_codes[value]
         U16.pack_into(profile, offset, code)
         return code
 
@@ -280,7 +288,7 @@ def profile_with_assignments(project, existing=None, *, encoder_push=False, sd_e
             factory = KEY.unpack_from(base, offset)
             mode = KEY_MODES.index(modes.get(name, inferred_mode(slots)))
             active = (1, 5, 4)[mode]
-            profile[offset:offset + KEY.size] = KEY.pack(mode, factory[1], 0, 0, 0, 0, 0, b"")
+            profile[offset:offset + KEY.size] = KEY.pack(mode, config.get("key_terms", {}).get(name, factory[1]), 0, 0, 0, 0, 0, b"")
             label = ""
             for slot in range(active):
                 value = slots.get(GESTURES[slot])
@@ -296,6 +304,11 @@ def profile_with_assignments(project, existing=None, *, encoder_push=False, sd_e
                         label = factory[-1].decode("ascii").rstrip("\0")
                     elif code and value != NO_ACTION:
                         label = DISPLAY_SHORTCUTS.get(value, value)
+                        if value.startswith(("Layer: ","Momentary Layer: ")):
+                            prefix="Momentary Layer: " if value.startswith("Momentary Layer: ") else "Layer: "
+                            identity=value[len(prefix):]
+                            label=("MO " if prefix.startswith("Momentary") else "> ")+next(
+                                l["name"] for l in project["layers"] if l["id"]==identity)
             profile[offset + KEY.size - 12:offset + KEY.size] = packed_text(label or "-", 12)
         for index, name in enumerate(ROTATION_ACTIONS):
             action = actions.get(name, {}).get("1×", LEGACY_EMPTY)

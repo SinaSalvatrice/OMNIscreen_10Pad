@@ -76,6 +76,7 @@ class GameLayerTests(unittest.TestCase):
         project["layers"][2]["actions"]["K5"][GESTURES[1]] = "Layer: NAV"
         project["layers"][2]["key_modes"]["K5"] = "Tap Dance"
         project["layers"].pop()
+        project.pop("layer_schema",None)  # Simulate the legacy, fixed-layer project.
         for i, layer in enumerate(project["layers"]):
             if i not in (5, 6, 8) and i != 2:
                 layer.get("key_modes", {}).pop("K5", None)

@@ -20,25 +20,36 @@ env["PATH"] = str(Path(compiler).resolve().parent) + os.pathsep + env["PATH"]
 firmware = root / "keyboards/icst7789v/keymaps/default"
 source = (firmware/"cc_controls.h").read_text(encoding="utf-8")
 
-def function(name):
-    start = source.index("static bool " + name + "(")
-    brace = source.index("{", start)
+def function(name, return_type="bool", text=source):
+    start = text.index("static " + return_type + ("" if return_type.endswith("*") else " ") + name + "(")
+    brace = text.index("{", start)
     depth = 1
     end = brace+1
     while depth:
-        depth += (source[end] == "{") - (source[end] == "}")
+        depth += (text[end] == "{") - (text[end] == "}")
         end += 1
-    return source[start:end]
+    return text[start:end]
 
 with tempfile.TemporaryDirectory(prefix="omnipad-momentary-") as temp:
     temp = Path(temp)
     # Use the exact production functions; no second implementation of routing.
-    (temp/"cc_controls_momentary_test.h").write_text("\n".join(function(name) for name in
-        ("cc_matrix_key_event", "cc_light_immediate_modifier", "cc_route_matrix_key")), encoding="utf-8")
+    fixed = (firmware/"cc_fixed_gestures.h").read_text(encoding="utf-8")
+    runtime=(firmware/"cc_runtime.h").read_text(encoding="utf-8")
+    (temp/"cc_controls_momentary_test.h").write_text("\n".join([
+        function("cc_slider_calibration_active",text=runtime),
+        function("cc_fixed_binding", "const omp_key_t *", fixed),
+        function("cc_handle_fixed_modifier"),
+        function("cc_profile_button_event"),
+        function("cc_encoder_button_action", "void"),
+        *(function(name) for name in ("cc_matrix_key_event", "cc_light_immediate_modifier",
+                                     "cc_route_matrix_key", "cc_encoder_rotate"))]), encoding="utf-8")
     executable = temp/("momentary.exe" if os.name == "nt" else "momentary")
-    subprocess.run([compiler, "-std=c11", "-Wall", "-Wextra", "-Werror",
+    command = [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror",
                     "-Wno-unused-function", "-Wno-unused-variable",
                     "-I", str(root/"tests/qmk_mock"), "-I", str(temp), "-I", str(firmware),
-                    str(root/"tests/test_omp_momentary.c"), "-o", str(executable)],
-                   check=True, env=env)
+                    str(root/"tests/test_omp_momentary.c"), "-o", str(executable)]
+    subprocess.run(command, check=True, env=env)
     subprocess.run([str(executable)], check=True, env=env)
+
+    subprocess.run([*command[:1],'-include',str(root/'tests/firmware_override_fixture.h'),*command[1:]],check=True,env=env)
+    subprocess.run([str(executable)],check=True,env=env)

@@ -446,6 +446,7 @@ static void cc_sd_player_io(void) {
     chSysUnlock();
 }
 
+#include "cc_sd_names.h"
 #include "cc_sd_msc_lease.h"
 
 static THD_WORKING_AREA(cc_sd_stack, 6144);
@@ -474,6 +475,7 @@ static THD_FUNCTION(cc_sd_worker, unused) {
             cc_sd_rpc.state = CC_SD_FINISHED;
             chSysUnlock();
         } else {
+            cc_sd_names_worker_io();
             if ((cc_sd_file_open || cc_sd_dir_open) && timer_elapsed32(cc_sd_admin_at) > 15000u)
                 (void)cc_sd_finish_admin();
             chThdSleepMilliseconds(1);

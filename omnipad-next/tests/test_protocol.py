@@ -22,7 +22,7 @@ class EmulatedUsb(Usb):
         self.commands = []
         self.commits = 0
         self.writes = 0
-        self.storage_version = 3
+        self.storage_version = 5
 
     def exchange(self, request, *, timeout=4500):
         req = tuple(request)
@@ -43,8 +43,8 @@ class EmulatedUsb(Usb):
             if not self.new:
                 raise UnsupportedFirmware("Firmware MZ01")
             result[3:7] = b"LX02"
-            result[7:10] = (8, 6, 96)
-            result[10:12] = (4, self.storage_version)
+            result[7:10] = (9, 6, 36)
+            result[10:12] = (5, self.storage_version)
         elif cmd == 0x7F and get:
             result[3:7] = b"NL01"
             struct.pack_into("<HHBBB", result, 7, 0x400, 0x801, 7, 17, 1)
@@ -77,11 +77,11 @@ class EmulatedUsb(Usb):
             self.pending.tints = bytes(tints)
             self.writes += 1
         elif cmd == 0x7B and not get:
-            if req[3] == 4:
+            if req[3] == 5:
                 self.stored = self.pending
                 self.pending = None
                 self.commits += 1
-                self.storage_version = 4
+                self.storage_version = 5
             else:
                 self.pending = None
         else:
@@ -137,13 +137,13 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(effect, 12 | (5 << 4))
         self.assertLessEqual(bright, 64)
         payload = prepare_lighting(p)
-        self.assertEqual(len(payload.zones), 48)
-        self.assertEqual(len(payload.tints), 112)
-        self.assertEqual(payload.tints[97], 1)
+        self.assertEqual(len(payload.zones), 54)
+        self.assertEqual(len(payload.tints), 54)
+        self.assertEqual(payload.tints[37], 1)
         self.assertEqual(payload.zones[1, 0][8], 1)
         self.assertEqual(payload.zones[1, 4][8], 32)
-        self.assertEqual(payload.zones[8, 1][8], 1)
-        self.assertEqual(payload.tints[105], 2)
+        self.assertEqual(payload.zones[9, 1][8], 1)
+        self.assertEqual(payload.tints[46], 2)
         self.assertEqual(payload.tints[4:8], bytes((100,100,0,52)))
         self.assertEqual(len(payload.mapping), 30)
 
@@ -163,7 +163,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(pad.stored.mapping, bytes(SERPENTINE_MAP))
         frame = p["layers"][3]["groups"]["frame"]
         matrix = p["layers"][3]["groups"]["matrix"]
-        self.assertEqual(pad.stored.zones[(8, 3)], zone_record(
+        self.assertEqual(pad.stored.zones[(9, 3)], zone_record(
             frame, frame["reactive"], zone="frame"))
         self.assertEqual(pad.stored.zones[(3, 1)], zone_record(
             matrix, matrix["reactive"], zone="slider"))

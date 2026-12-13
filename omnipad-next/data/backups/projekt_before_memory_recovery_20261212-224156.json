@@ -1,0 +1,2367 @@
+{
+  "schema": "omnipad-next-v1",
+  "active_layer": 0,
+  "layers": [
+    {
+      "id": "DEFAULT",
+      "name": "DEFAULT",
+      "groups": {
+        "matrix": {
+          "enabled": true,
+          "animation": "Pingpong",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 43,
+          "speed": 12,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck",
+              "Encoder drehen",
+              "Encoder drücken",
+              "Regler bewegen",
+              "Zusatzbutton",
+              "Layerwechsel"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "color_a_mode": "Regenbogen",
+          "color_b_mode": "Farbwechsel",
+          "color_a_brightness": 100,
+          "color_b_brightness": 0
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Glitzern",
+          "color_a": "#C28B60",
+          "color_b": "#624C80",
+          "brightness": 44,
+          "speed": 10,
+          "reverse": false,
+          "reactive": {
+            "palette": "Zwei Farben",
+            "scope": "Gesamtreaktion",
+            "enabled": true,
+            "triggers": [
+              "Tastendruck",
+              "Encoder drehen",
+              "Encoder drücken",
+              "Regler bewegen",
+              "Zusatzbutton",
+              "Layerwechsel"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 594
+          },
+          "color_a_mode": "Regenbogen",
+          "color_b_mode": "Regenbogen",
+          "color_a_brightness": 0,
+          "color_b_brightness": 100
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
+          "1×": "Screenshot",
+          "2×": "library:3ae07d9ea191482096128935a0367fbf",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Momentary Layer: TEXT"
+        },
+        "K2": {
+          "1×": "Enter",
+          "2×": "Rückgängig",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Wiederholen"
+        },
+        "K3": {
+          "1×": "Alles auswählen",
+          "2×": "Ausschneiden",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Kopieren"
+        },
+        "K4": {
+          "1×": "Einfügen",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Speichern"
+        },
+        "K5": {
+          "1×": "Strg",
+          "2×": "Desktop anzeigen",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Keine Aktion"
+        },
+        "K6": {
+          "1×": "Browser zurück",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: NAV"
+        },
+        "K7": {
+          "1×": "Suchen",
+          "2×": "Explorer öffnen",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Zwischenablageverlauf"
+        },
+        "K8": {
+          "1×": "Browser vor",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: SETTINGS"
+        },
+        "K9": {
+          "1×": "Umschalt",
+          "2×": "Unbelegt",
+          "3×": "library:f774e1dae7dd43899bead88ff1bb92d2",
+          "4×": "Unbelegt",
+          "Halten": "Keine Aktion"
+        },
+        "K10": {
+          "1×": "Werkseinstellung",
+          "2×": "Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder links": {
+          "1×": "Unbelegt"
+        },
+        "Encoder rechts": {
+          "1×": "Unbelegt"
+        },
+        "Encoder kurz": {
+          "1×": "Unbelegt"
+        },
+        "Regler": {
+          "1×": "Unbelegt"
+        },
+        "Zusatzbutton": {
+          "1×": "Unbelegt"
+        },
+        "K0": {
+          "1×": "Unbelegt"
+        },
+        "Regler runter": {
+          "1×": "Layer: TEXT"
+        },
+        "Regler hoch": {
+          "1×": "Layer: NAV"
+        }
+      },
+      "key_modes": {
+        "K7": "Tap Dance",
+        "K2": "Tap Dance",
+        "K1": "Tap Dance",
+        "K10": "Tap Dance",
+        "K5": "Tap Dance",
+        "K9": "Tap Dance",
+        "K4": "Tap Dance",
+        "K3": "Tap Dance",
+        "K8": "Tap Dance",
+        "K6": "Tap Dance"
+      },
+      "key_terms": {
+        "K7": 180
+      }
+    },
+    {
+      "id": "NAV",
+      "name": "NAV",
+      "groups": {
+        "matrix": {
+          "enabled": true,
+          "animation": "Doppellauflicht",
+          "color_a": "#1F87DC",
+          "color_b": "#FF0080",
+          "brightness": 48,
+          "speed": 17,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 28,
+          "color_b_brightness": 100
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Lauflicht",
+          "color_a": "#00FFFF",
+          "color_b": "#624C80",
+          "brightness": 48,
+          "speed": 14,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 20,
+          "color_b_brightness": 100
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K2": {
+          "1×": "Werkseinstellung",
+          "2×": "Keine Aktion",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Werkseinstellung"
+        },
+        "K3": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K4": {
+          "1×": "Werkseinstellung",
+          "2×": "Keine Aktion",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Werkseinstellung"
+        },
+        "K5": {
+          "1×": "Strg",
+          "2×": "Keine Aktion",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Keine Aktion"
+        },
+        "K6": {
+          "1×": "Fenster wechseln: zurück",
+          "2×": "Tab wechseln: zurück",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Desktop wechseln: links"
+        },
+        "K7": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K8": {
+          "1×": "Fenster wechseln",
+          "2×": "Tab wechseln",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Desktop wechseln: rechts"
+        },
+        "K9": {
+          "1×": "Umschalt",
+          "2×": "Unbelegt",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K10": {
+          "1×": "Werkseinstellung",
+          "2×": "Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "Encoder links": {
+          "1×": "Unbelegt"
+        },
+        "Encoder rechts": {
+          "1×": "Unbelegt"
+        },
+        "Encoder kurz": {
+          "1×": "Unbelegt"
+        },
+        "Regler": {
+          "1×": "Unbelegt"
+        },
+        "Zusatzbutton": {
+          "1×": "Unbelegt"
+        },
+        "K0": {
+          "1×": "Unbelegt"
+        }
+      },
+      "key_modes": {
+        "K7": "Direkt",
+        "K1": "Direkt",
+        "K2": "Tap Dance",
+        "K10": "Tap Dance",
+        "K5": "Direkt",
+        "K8": "Tap Dance",
+        "K4": "Tap Dance",
+        "K3": "Direkt",
+        "K6": "Tap Dance",
+        "K9": "Direkt"
+      },
+      "key_terms": {
+        "K8": 180,
+        "K6": 180
+      }
+    },
+    {
+      "id": "TEXT",
+      "name": "TEXT",
+      "groups": {
+        "matrix": {
+          "enabled": true,
+          "animation": "Pingpong",
+          "color_a": "#00FF00",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Verlauf",
+          "color_a": "#00FF00",
+          "color_b": "#FFFF00",
+          "brightness": 8,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K2": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K3": {
+          "1×": "Leertaste",
+          "2×": "Enter",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Tab"
+        },
+        "K4": {
+          "1×": "Zurück",
+          "2×": "library:b799f0830d2a4416b78b8ae9dc90cdc3",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Zurück"
+        },
+        "K5": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K6": {
+          "1×": "Entfernen",
+          "2×": "library:4bbad0ef8e164b4fae2e7d9be0bc7449",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Entfernen"
+        },
+        "K7": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K8": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K9": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K10": {
+          "1×": "Keine Aktion",
+          "2×": "Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder kurz": {
+          "1×": "Linksklick",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Linksklick"
+        },
+        "K0": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder links": {
+          "1×": "Keine Aktion"
+        },
+        "Encoder rechts": {
+          "1×": "Keine Aktion"
+        },
+        "Regler runter": {
+          "1×": "Keine Aktion"
+        },
+        "Regler hoch": {
+          "1×": "Keine Aktion"
+        },
+        "Regler": {
+          "1×": "Keine Aktion"
+        }
+      },
+      "key_modes": {
+        "K1": "Direkt",
+        "K2": "Direkt",
+        "K3": "Tap Dance",
+        "K4": "Tap Dance",
+        "K5": "Direkt",
+        "K6": "Tap Dance",
+        "K7": "Direkt",
+        "K8": "Direkt",
+        "K9": "Direkt",
+        "K10": "Tap Dance",
+        "Encoder kurz": "Tap Dance",
+        "K0": "Direkt"
+      },
+      "key_terms": {
+        "K3": 180,
+        "K4": 180,
+        "K6": 180
+      }
+    },
+    {
+      "id": "SHORTCUT",
+      "name": "SHORTCUT",
+      "groups": {
+        "matrix": {
+          "enabled": true,
+          "animation": "Atmen",
+          "color_a": "#FF8040",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Glitzern",
+          "color_a": "#FF8040",
+          "color_b": "#FF8000",
+          "brightness": 6,
+          "speed": 7,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 0,
+          "color_b_brightness": 100
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K2": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K3": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K4": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K5": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K6": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K7": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K8": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K9": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K10": {
+          "1×": "Keine Aktion",
+          "2×": "Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder kurz": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K0": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder links": {
+          "1×": "Keine Aktion"
+        },
+        "Encoder rechts": {
+          "1×": "Keine Aktion"
+        },
+        "Regler runter": {
+          "1×": "Keine Aktion"
+        },
+        "Regler hoch": {
+          "1×": "Keine Aktion"
+        },
+        "Regler": {
+          "1×": "Keine Aktion"
+        }
+      },
+      "key_modes": {
+        "K1": "Direkt",
+        "K2": "Direkt",
+        "K3": "Direkt",
+        "K4": "Direkt",
+        "K5": "Direkt",
+        "K6": "Direkt",
+        "K7": "Direkt",
+        "K8": "Direkt",
+        "K9": "Direkt",
+        "K10": "Tap Dance",
+        "Encoder kurz": "Direkt",
+        "K0": "Direkt"
+      }
+    },
+    {
+      "id": "SETTINGS",
+      "name": "SETTINGS",
+      "groups": {
+        "matrix": {
+          "enabled": false,
+          "animation": "Atmen",
+          "color_a": "#FF0080",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Atmen",
+          "color_a": "#FF0000",
+          "color_b": "#624C80",
+          "brightness": 48,
+          "speed": 51,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 22,
+          "color_b_brightness": 100
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
+          "1×": "Unbelegt",
+          "2×": "Unbelegt",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K2": {
+          "1×": "Unbelegt",
+          "2×": "Unbelegt",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K3": {
+          "1×": "Unbelegt",
+          "2×": "Unbelegt",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K4": {
+          "1×": "Unbelegt",
+          "2×": "Unbelegt",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K5": {
+          "1×": "Keine Aktion",
+          "2×": "Unbelegt",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K6": {
+          "1×": "Unbelegt",
+          "2×": "Unbelegt",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K7": {
+          "1×": "Unbelegt",
+          "2×": "Layer: NUMBERS",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K8": {
+          "1×": "Unbelegt",
+          "2×": "Unbelegt",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K9": {
+          "1×": "Unbelegt",
+          "2×": "Keine Aktion",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "K10": {
+          "1×": "Layer: DEFAULT",
+          "2×": "Layer: SETTINGS",
+          "3×": "Unbelegt",
+          "4×": "Unbelegt",
+          "Halten": "Unbelegt"
+        },
+        "Encoder links": {
+          "1×": "Unbelegt"
+        },
+        "Encoder rechts": {
+          "1×": "Unbelegt"
+        },
+        "Encoder kurz": {
+          "1×": "Unbelegt"
+        },
+        "Regler": {
+          "1×": "Unbelegt"
+        },
+        "Zusatzbutton": {
+          "1×": "Unbelegt"
+        },
+        "K0": {
+          "1×": "Unbelegt"
+        }
+      },
+      "key_modes": {
+        "K7": "Tap Dance",
+        "K9": "Tap Dance",
+        "K10": "Tap Dance",
+        "K5": "Tap Dance"
+      }
+    },
+    {
+      "id": "NUMBERS",
+      "name": "LETTERS",
+      "groups": {
+        "matrix": {
+          "enabled": false,
+          "animation": "Doppellauflicht",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 0,
+          "color_b_brightness": 0,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck",
+              "Encoder drehen",
+              "Encoder drücken",
+              "Regler bewegen",
+              "Zusatzbutton",
+              "Layerwechsel"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Farbwechsel",
+          "color_a": "#FF0080",
+          "color_b": "#0000FF",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 39,
+          "color_b_brightness": 35,
+          "brightness": 48,
+          "speed": 13,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
+          "1×": "S",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K2": {
+          "1×": "G",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K3": {
+          "1×": "E",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K4": {
+          "1×": "R",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K5": {
+          "1×": "Strg",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K6": {
+          "1×": "T",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K7": {
+          "1×": "N",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K8": {
+          "1×": "M",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K9": {
+          "1×": "Umschalt",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K10": {
+          "1×": "Alt",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder kurz": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K0": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder links": {
+          "1×": "Keine Aktion"
+        },
+        "Encoder rechts": {
+          "1×": "Keine Aktion"
+        },
+        "Regler runter": {
+          "1×": "Keine Aktion"
+        },
+        "Regler hoch": {
+          "1×": "Keine Aktion"
+        },
+        "Regler": {
+          "1×": "Keine Aktion"
+        }
+      },
+      "key_modes": {
+        "K1": "Direkt",
+        "K2": "Direkt",
+        "K3": "Direkt",
+        "K4": "Direkt",
+        "K5": "Direkt",
+        "K6": "Direkt",
+        "K7": "Direkt",
+        "K8": "Direkt",
+        "K9": "Direkt",
+        "K10": "Direkt",
+        "Encoder kurz": "Direkt",
+        "K0": "Direkt"
+      },
+      "wire_names": [
+        "NUMBERS"
+      ]
+    },
+    {
+      "groups": {
+        "matrix": {
+          "enabled": true,
+          "animation": "Wellenlauf",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Farbwechsel",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 10,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck",
+              "Encoder drehen",
+              "Encoder drücken",
+              "Regler bewegen",
+              "Zusatzbutton",
+              "Layerwechsel"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Pingpong",
+          "color_a": "#C28B60",
+          "color_b": "#624C80",
+          "color_a_mode": "Farbwechsel",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 45,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 14,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
+          "1×": "Layer: DEFAULT",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: DEFAULT"
+        },
+        "K2": {
+          "1×": "Layer: NAV",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: NAV"
+        },
+        "K3": {
+          "1×": "Layer: TEXT",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: TEXT"
+        },
+        "K4": {
+          "1×": "Layer: SHORTCUT",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: SHORTCUT"
+        },
+        "K5": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
+        },
+        "K6": {
+          "1×": "Layer: NUMBERS",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: NUMBERS"
+        },
+        "K7": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K8": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K9": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K10": {
+          "1×": "Layer: SETTINGS",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder kurz": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K0": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder links": {
+          "1×": "Keine Aktion"
+        },
+        "Encoder rechts": {
+          "1×": "Keine Aktion"
+        },
+        "Regler runter": {
+          "1×": "Keine Aktion"
+        },
+        "Regler hoch": {
+          "1×": "Keine Aktion"
+        }
+      },
+      "key_modes": {
+        "K1": "Tap Dance",
+        "K2": "Tap Dance",
+        "K3": "Tap Dance",
+        "K4": "Tap Dance",
+        "K5": "Tap Dance",
+        "K6": "Tap Dance",
+        "K7": "Direkt",
+        "K8": "Direkt",
+        "K9": "Direkt",
+        "K10": "Tap Dance",
+        "Encoder kurz": "Direkt",
+        "K0": "Direkt"
+      },
+      "template_id": null,
+      "id": "CUSTOM_8f2e2ef77261470f82234ae132cb65fa",
+      "name": "selector",
+      "accent": "#55A69D",
+      "wire_names": [
+        "selerctor"
+      ]
+    }
+  ],
+  "display_templates": {
+    "active-layer": "",
+    "layer-list": "",
+    "matrix-tester": "",
+    "settings": ""
+  },
+  "library": [
+    {
+      "id": "dd76a7671689407da936bfdffdfb4aec",
+      "kind": "text",
+      "name": "aufräumen",
+      "text": "RDC: Win11 DeepClean+Audit; Disk/Temp/Cache/Logs/Builds/Deps/Dupes/RAM/CPU/Startup; safe=execute; risk=ask; protect Git/Code/Assets/Configs/Backups; no Debloat/Registry/Reset; Report before/after.",
+      "storage": "sd"
+    },
+    {
+      "id": "56d16735b5134b72a61e6589984c49ef",
+      "kind": "text",
+      "name": "audit",
+      "text": "Studio FullAudit+Fix; Scan>Classify>Refactor; Dupes/Dead/Legacy/Hidden/Missing/UI/UX/A11y/State/Paths/Assets/Render/Masks/Perf; Dedup+Shared+Restore+Complete; 1Feature=1Impl=1SoT=1UIEntry; RootCauseFix; RefCheck; NoFeatureLoss; MaskTypesSeparate; Verify; Report.",
+      "storage": "sd"
+    },
+    {
+      "id": "554fa250c6b74aabb3c007101ea3712a",
+      "kind": "text",
+      "name": "komplettprüfung",
+      "text": "Studio Komplettaudit; Architektur/Funktionen/UI/State/Pfade/Assets/Masken/Leistung pruefen; Duplikate vereinen; Altlasten entfernen; Luecken schliessen; keine Funktionsverluste; Bericht."
+    },
+    {
+      "id": "d7a6ff6fa0604cabb1fac6fceb0c729c",
+      "kind": "text",
+      "name": "Fehlerbehebung",
+      "text": "Fehlerursache finden; gesamte Funktionskette pruefen; Ursache statt Symptome beheben; keine Notloesungen."
+    },
+    {
+      "id": "27f0156282e941a589d7498f956f9594",
+      "kind": "text",
+      "name": "build reparieren",
+      "text": "Buildfehler analysieren; alle Blocker beheben; Windows priorisieren; erneut bauen; keine Fremdaenderungen."
+    },
+    {
+      "id": "a2306ee5066445d68b263a235d7001da",
+      "kind": "text",
+      "name": "fertig stellen",
+      "text": "Unfertige Funktionen/Platzhalter/tote Aktionen finden; vollstaendig implementieren; bestehende Systeme nutzen."
+    },
+    {
+      "id": "633714c7cf3141d6b68df58e5ccbdaff",
+      "kind": "text",
+      "name": "vereinheitlichen",
+      "text": "Alle Module/Editoren vergleichen; Bedienung/Funktionen/Layout vereinheitlichen; gemeinsame Komponenten nutzen."
+    },
+    {
+      "id": "539559a84a1345b59ecd57041ec60e84",
+      "kind": "text",
+      "name": "performance",
+      "text": "RAM/CPU/IO/Cache/Listener/Rebuilds pruefen; Engpaesse beheben; Funktionsumfang erhalten."
+    },
+    {
+      "id": "1f0269046f8c4cc3b7eeb02c43239b2d",
+      "kind": "text",
+      "name": "funktionsleichen",
+      "text": "Toten Code/Altlogik/Duplikate/ungenutzte Komponenten finden; Referenzen pruefen; sicher entfernen."
+    },
+    {
+      "id": "97408e6656c7494791a7300c28f579d4",
+      "kind": "text",
+      "name": "asset system",
+      "text": "Dateipfade/Ordner/Filter/Bildslots pruefen; Pfadlogik zentralisieren; automatische Erkennung/Vorschauen sicherstellen."
+    },
+    {
+      "id": "33102357338a4e569100d74816ac3d17",
+      "kind": "text",
+      "name": "ui prüfung",
+      "text": "UI auf Kontrast/Lesbarkeit/Scrollen/Abschneiden/Bedienbarkeit/Redundanz pruefen und verbessern."
+    },
+    {
+      "id": "9430d76ba51a455895b37a3f9499ceab",
+      "kind": "text",
+      "name": "funktionsprüfung",
+      "text": "Alle Bedienelemente bis zur Speicherung verfolgen; fehlende Verbindungen und fehlerhafte Aktionen reparieren."
+    },
+    {
+      "id": "3ae07d9ea191482096128935a0367fbf",
+      "kind": "macro",
+      "name": "gpt aufnahme",
+      "storage": "sd",
+      "steps": [
+        [
+          2,
+          225
+        ],
+        [
+          4,
+          78
+        ],
+        [
+          2,
+          224
+        ],
+        [
+          4,
+          547
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          4,
+          156
+        ],
+        [
+          3,
+          7
+        ],
+        [
+          4,
+          250
+        ],
+        [
+          3,
+          225
+        ],
+        [
+          3,
+          224
+        ]
+      ]
+    },
+    {
+      "id": "d3c0e3b91d544d1d9ec8f644d7c0168d",
+      "kind": "macro",
+      "name": "_",
+      "storage": "sd",
+      "steps": [
+        [
+          2,
+          229
+        ],
+        [
+          4,
+          250
+        ],
+        [
+          2,
+          568
+        ],
+        [
+          4,
+          328
+        ],
+        [
+          3,
+          229
+        ],
+        [
+          3,
+          568
+        ]
+      ]
+    },
+    {
+      "id": "f774e1dae7dd43899bead88ff1bb92d2",
+      "kind": "macro",
+      "name": "UNLOCK",
+      "storage": "sd",
+      "steps": [
+        [
+          2,
+          30
+        ],
+        [
+          4,
+          78
+        ],
+        [
+          3,
+          30
+        ],
+        [
+          4,
+          890
+        ],
+        [
+          2,
+          38
+        ],
+        [
+          4,
+          79
+        ],
+        [
+          3,
+          38
+        ],
+        [
+          4,
+          171
+        ],
+        [
+          2,
+          39
+        ],
+        [
+          4,
+          79
+        ],
+        [
+          3,
+          39
+        ],
+        [
+          4,
+          343
+        ],
+        [
+          2,
+          36
+        ],
+        [
+          4,
+          78
+        ],
+        [
+          3,
+          36
+        ],
+        [
+          4,
+          547
+        ],
+        [
+          2,
+          40
+        ],
+        [
+          4,
+          94
+        ],
+        [
+          3,
+          40
+        ]
+      ]
+    },
+    {
+      "id": "2915f8c5e68b43e691082ede2cb1980d",
+      "kind": "macro",
+      "name": "desktop wechseln",
+      "storage": "sd",
+      "steps": [
+        [
+          2,
+          227
+        ],
+        [
+          2,
+          224
+        ],
+        [
+          4,
+          516
+        ],
+        [
+          2,
+          80
+        ],
+        [
+          4,
+          219
+        ],
+        [
+          3,
+          80
+        ],
+        [
+          4,
+          656
+        ],
+        [
+          3,
+          224
+        ],
+        [
+          3,
+          227
+        ]
+      ]
+    },
+    {
+      "id": "b799f0830d2a4416b78b8ae9dc90cdc3",
+      "kind": "macro",
+      "name": "wort löschen bksp",
+      "storage": "sd",
+      "steps": [
+        [
+          2,
+          224
+        ],
+        [
+          4,
+          859
+        ],
+        [
+          2,
+          42
+        ],
+        [
+          4,
+          47
+        ],
+        [
+          3,
+          42
+        ],
+        [
+          4,
+          157
+        ],
+        [
+          3,
+          224
+        ]
+      ]
+    },
+    {
+      "id": "4bbad0ef8e164b4fae2e7d9be0bc7449",
+      "kind": "macro",
+      "name": "wort  löschen enft",
+      "storage": "sd",
+      "steps": [
+        [
+          2,
+          224
+        ],
+        [
+          4,
+          640
+        ],
+        [
+          2,
+          76
+        ],
+        [
+          4,
+          47
+        ],
+        [
+          3,
+          76
+        ],
+        [
+          4,
+          157
+        ],
+        [
+          3,
+          224
+        ]
+      ]
+    }
+  ],
+  "layer_schema": 2,
+  "default_layer": 0,
+  "device_layers": [
+    {
+      "id": "DEFAULT",
+      "name": "DEFAULT"
+    },
+    {
+      "id": "NAV",
+      "name": "NAV"
+    },
+    {
+      "id": "TEXT",
+      "name": "TEXT"
+    },
+    {
+      "id": "SHORTCUT",
+      "name": "SHORTCUT"
+    },
+    {
+      "id": "SETTINGS",
+      "name": "SETTINGS"
+    },
+    {
+      "id": "NUMBERS",
+      "name": "LETTERS"
+    },
+    {
+      "id": "CUSTOM_8f2e2ef77261470f82234ae132cb65fa",
+      "name": "selector"
+    }
+  ],
+  "slider_calibration": {
+    "minimum": 7,
+    "maximum": 1023,
+    "reverse": false
+  }
+}

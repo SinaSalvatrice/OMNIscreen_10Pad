@@ -1,6 +1,7 @@
 """Editors for reusable text snippets and focus-scoped keyboard recordings."""
 
 import tkinter as tk
+import os
 from tkinter import messagebox, ttk
 from uuid import uuid4
 
@@ -19,6 +20,8 @@ class LibraryEditor(tk.Toplevel):
         self.identifier = entry["id"] if entry else uuid4().hex
         self.steps = entry.get("steps", []) if entry else []
         self.capture = None
+        self.native_capture = None
+        self.capture_poll = None
         body = app.card(self)
         body.pack(fill="both", expand=True)
         app.text(body, "Name").pack(anchor="w")
@@ -62,6 +65,7 @@ class LibraryEditor(tk.Toplevel):
         self.record_field.state(["disabled"])
         self.record_field.bind("<KeyPress>", lambda event: self.record(event, True))
         self.record_field.bind("<KeyRelease>", lambda event: self.record(event, False))
+        self.record_field.bind("<FocusIn>", self.record_focus)
         self.record_field.bind("<FocusOut>", lambda _: self.stop())
         frame = tk.Frame(body)
         frame.pack(fill="both", expand=True)
@@ -87,10 +91,28 @@ class LibraryEditor(tk.Toplevel):
         self.save_button.state(["disabled"])
         self.record_status.set("Aufnahme läuft. Zum Beenden auf Stopp klicken.")
         self.record_field.focus_force()
+        if os.name=="nt":
+            from windows_key_capture import WindowsKeyCapture,window_handle
+            try:
+                self.native_capture=WindowsKeyCapture(window_handle(self)).install()
+            except OSError as error:
+                self.stop(f"Windows-Tastaturaufnahme konnte nicht gestartet werden: {error}")
+                return
+            self.native_capture.focused=self.focus_get()==self.record_field
+            self.record_status.set("Aufnahme läuft. Auch Win+Strg+Pfeil wird hier aufgezeichnet; "
+                                   "der Desktop wechselt währenddessen nicht. Stopp beendet die Aufnahme.")
+            self.capture_poll=self.after(8,self.poll_capture)
 
     def stop(self, status=None):
         if self.capture is None:
             return
+        if self.capture_poll is not None:
+            self.after_cancel(self.capture_poll);self.capture_poll=None
+        native,self.native_capture=self.native_capture,None
+        if native is not None:
+            native.close()
+            try:self.collect_capture(native)
+            except ValueError as error:status=status or str(error)
         self.steps = self.capture.finish()
         self.capture = None
         self.record_field.state(["disabled"])
@@ -100,7 +122,36 @@ class LibraryEditor(tk.Toplevel):
         self.show_steps(self.steps)
         self.record_status.set(status or f"Aufnahme beendet · {len(self.steps)} Schritte")
 
+    def record_focus(self,_event=None):
+        if self.native_capture is not None:self.native_capture.focused=True
+
+    def collect_capture(self,native):
+        before=len(self.capture.steps)
+        try:
+            for pressed,code,identity,when in native.drain():
+                if pressed is None:raise ValueError(code)
+                self.capture.physical_event(pressed,code,identity,now=when)
+        finally:
+            for step in self.capture.steps[before:]:self.step_display.insert("end",step_label(step))
+            self.step_display.see("end")
+            held=[step_label([2,code]).split(' · ',1)[1] for code in self.capture.pressed.values()]
+            status='Aufnahme läuft · Gehalten: '+(', '.join(held) if held else 'keine Taste')
+            if self.record_status.get()!=status:self.record_status.set(status)
+
+    def poll_capture(self):
+        self.capture_poll=None
+        if self.native_capture is None or self.capture is None:return
+        try:self.collect_capture(self.native_capture)
+        except ValueError as error:
+            self.stop(str(error));return
+        self.capture_poll=self.after(8,self.poll_capture)
+
+    def destroy(self):
+        if getattr(self,"capture",None) is not None:self.stop()
+        super().destroy()
+
     def record(self, event, pressed):
+        if self.native_capture is not None:return "break"
         if self.capture is not None:
             try:
                 steps = self.capture.steps
@@ -129,5 +180,4 @@ class LibraryEditor(tk.Toplevel):
         except ValueError as exc:
             messagebox.showerror(self.title(), str(exc), parent=self)
             return
-        self.on_save(entry)
-        self.destroy()
+        if self.on_save(entry) is not False:self.destroy()

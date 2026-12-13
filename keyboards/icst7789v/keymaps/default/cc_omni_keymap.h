@@ -26,6 +26,7 @@ static uint8_t cc_macro_recorded[48];
 static uint8_t cc_macro_recorded_count;
 static bool cc_macro_playing;
 static bool cc_enc_down, cc_enc_moved, cc_nav_alt_down;
+static bool cc_text_select_down, cc_text_select_held;
 static uint16_t cc_nav_alt_at;
 static bool cc_rgb_preview_active;
 static cc_rgb_settings_t cc_rgb_before;
@@ -44,6 +45,11 @@ static uint16_t cc_tap_term(void) {
 static void cc_mouse_left_click(void) {
     mousekey_on(MS_BTN1); mousekey_send();
     mousekey_off(MS_BTN1); mousekey_send();
+}
+static void cc_text_select_release(void) {
+    if (!cc_text_select_held) return;
+    cc_text_select_held = false;
+    omp_emit(OMP_ACTION_TEXT_SELECT, false);
 }
 static void cc_ui_activity(void) {
     cc_activity_at = timer_read32();
@@ -113,6 +119,7 @@ static void cc_rgb_preview_commit(void) {
     cc_dirty = true;
 }
 static void cc_user_layer_change(uint8_t from, uint8_t to) {
+    cc_text_select_release();
     // Standalone layer 6 is RGB, but the same numeric layer in a saved
     // OmniPad profile may be SETTINGS. Never enter RGB preview implicitly.
     if (!omp_enabled) {
@@ -324,11 +331,6 @@ static bool cc_user_encoder_turn(bool clockwise) {
         }
         return true;
     }
-    if (cc_active == CC_TEXT_LAYER && cc_enc_down) {
-        cc_enc_moved = true;
-        tap_code16(clockwise ? LSFT(KC_RGHT) : LSFT(KC_LEFT));
-        return true;
-    }
     if (cc_active == CC_MACRO_LAYER) {
         // Encoder can preview seven preset actions without sending them.
         cc_internal_selected = (cc_internal_selected + (clockwise ? 1 : 6)) % 7;
@@ -339,17 +341,26 @@ static bool cc_user_encoder_turn(bool clockwise) {
 }
 static bool cc_user_encoder_push(bool pressed) {
     cc_ui_activity();
+    if (!pressed && cc_text_select_down) {
+        cc_text_select_release();
+        cc_text_select_down = false;
+        return true;
+    }
     if (cc_internal_mode) {
         if (!pressed) cc_internal_press(cc_internal_selected);
         return true;
     }
     if (omp_enabled) return false;
-    if (cc_active == CC_NAV_LAYER || cc_active == CC_TEXT_LAYER) {
-        if (pressed) {cc_enc_down = true; cc_enc_moved = false;}
-        else {
-            if (!cc_enc_moved && cc_active == CC_TEXT_LAYER) cc_mouse_left_click();
-            cc_enc_down = false; cc_enc_moved = false;
+    if (cc_active == CC_TEXT_LAYER) {
+        if (pressed && !cc_text_select_down) {
+            cc_text_select_down = cc_text_select_held = true;
+            omp_emit(OMP_ACTION_TEXT_SELECT, true);
         }
+        return true;
+    }
+    if (cc_active == CC_NAV_LAYER) {
+        cc_enc_down = pressed;
+        cc_enc_moved = false;
         return true;
     }
     if (cc_active == CC_MACRO_LAYER) {
@@ -378,7 +389,7 @@ static bool cc_special_key(uint8_t index, bool pressed) {
         return true;
     }
     if (index == 9 && cc_active == 4) {
-        if (pressed) tap_code16(LGUI(LSFT(KC_S)));
+        if (pressed) omp_tap(LGUI(LSFT(KC_S)));
         return true;
     }
     if (cc_active == CC_MACRO_LAYER && index == 4) {

@@ -40,6 +40,10 @@ static void cc_live_draw(void) {
 static bool cc_live_command(uint8_t *data, uint8_t length) {
     if (length != 32 || data[1] != 0) return false;
     if (data[2] == 0x7F && data[0] == id_custom_get_value) {
+        if (!memcmp(&data[3],"SL02",4)) {
+            cc_slider_calibrating = data[7]&1u;
+            cc_slider_calibration_seen = timer_read32();
+        }
         // Read the debounced physical matrix, independently of the assigned keycodes.
         uint16_t held = (!cc_encoder_button.stable ? 1u << 10 : 0) |
                         (!cc_k0.stable ? 1u << 11 : 0);
@@ -52,6 +56,12 @@ static bool cc_live_command(uint8_t *data, uint8_t length) {
         data[11] = cc_active;
         data[12] = cc_live_triggers;
         data[13] = cc_live_preview_allowed();
+        memcpy(&data[14],"SL02",4);
+        memcpy(&data[18],&cc_slider_adc,2);
+        data[20]=cc_slider_pct;
+        data[21]=cc_slider_valid;
+        data[22]=omp_enabled ? omp_profile.layers[cc_active].slider.mode : 0;
+        data[23]=cc_slider_calibration_active();
         cc_live_presses = 0;
         cc_live_triggers = 0;
         return true;

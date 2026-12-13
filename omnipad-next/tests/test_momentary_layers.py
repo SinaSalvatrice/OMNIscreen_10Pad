@@ -84,13 +84,15 @@ class MomentaryTests(unittest.TestCase):
                                      if item["id"] == entry["id"])
         card = Card()
         baseline = compile_profile(project, sd_enabled=True, card=card)
-        assign(project, 7, "K9", 9)
+        source=min(7,len(project["layers"])-1)
+        target=min(9,len(project["layers"])-1)
+        assign(project, source, "K9", target)
         result = compile_profile(project, baseline, sd_enabled=True, card=card)
-        offset = 8 + 7 * LAYER_SIZE + KEY_OFFSET + 8 * KEY.size
+        offset = 8 + source * LAYER_SIZE + KEY_OFFSET + 8 * KEY.size
         self.assertEqual(result[:offset], baseline[:offset])
         self.assertEqual(result[offset+KEY.size:], baseline[offset+KEY.size:])
         self.assertEqual(project["library"], before["library"])
-        self.assertEqual(len(project["layers"]), 10)
+        self.assertEqual(len(project["layers"]), len(before["layers"]))
 
     def test_old_firmware_rejected_before_profile_write(self):
         project = new_project()

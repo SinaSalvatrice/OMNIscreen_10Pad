@@ -1,5 +1,7 @@
 // Versioned firmware HID profile format; desktop application is optional.
 #pragma once
+#include "cc_firmware_override.h"
+#include "cc_editor_macro_codes.h"
 #include "eeprom.h"
 #include <string.h>
 
@@ -44,7 +46,7 @@ enum {
     OMP_ACTION_MENU, OMP_ACTION_HOME, OMP_ACTION_ENCODER_MODE,
     OMP_ACTION_HELP, OMP_ACTION_COLORS, OMP_ACTION_EEPROM, OMP_ACTION_NONE,
     OMP_ACTION_NAVIGATION, OMP_ACTION_DETAILS, OMP_ACTION_SETTINGS,
-    OMP_ACTION_MASS_STORAGE, OMP_ACTION_RELEASE_INPUTS,
+    OMP_ACTION_MASS_STORAGE, OMP_ACTION_RELEASE_INPUTS, OMP_ACTION_TEXT_SELECT, OMP_ACTION_PREVIOUS_LAYER,
 };
 
 typedef struct __attribute__((packed)) {
@@ -204,7 +206,8 @@ static bool omp_profile_valid(const omp_profile_t *p) {
         const omp_macro_t *m = &p->snippets[i];
         if ((uint32_t)m->start + m->length > OMP_MACRO_POOL || m->length % 3) return false;
         for (uint16_t pos = m->start; pos < m->start + m->length; pos += 3) {
-            if (p->macro_pool[pos] < 1 || p->macro_pool[pos] > 4) return false;
+            uint16_t code=p->macro_pool[pos+1] | ((uint16_t)p->macro_pool[pos+2]<<8);
+            if (!omp_macro_step_valid(p->macro_pool[pos],code)) return false;
         }
     }
     return true;
@@ -229,6 +232,18 @@ static bool omp_load_slot(uint8_t slot, omp_profile_t *destination, omp_slot_hea
 }
 
 static void omp_load(void) {
+    const uint8_t *compiled = cc_fw_profile();
+    if (compiled) {
+#if CC_FW_OVERRIDE_ENABLED
+        _Static_assert(sizeof(cc_fw_profile_bytes) == sizeof(omp_profile), "Firmware profile size mismatch");
+#endif
+        memcpy(&omp_profile, compiled, sizeof(omp_profile));
+        if (omp_profile_valid(&omp_profile)) {
+            cc_firmware_override_active = true;
+            omp_enabled = true;
+            return; // Never replace saved EEPROM bindings with the ROM override.
+        }
+    }
     omp_slot_header_t a, b;
     bool first = omp_load_slot(0, &omp_profile, &a);
     bool second = omp_load_slot(1, &omp_incoming, &b);
@@ -243,7 +258,7 @@ static void omp_load(void) {
     omp_enabled = first || second;
     // Older app profiles have seven layers. Preserve all their configured
     // actions, append a working MEDIA layer in RAM, and do not rewrite flash.
-    if (omp_enabled && omp_profile.layer_count == 7) {
+    if (omp_enabled && omp_profile.reserved < 2 && omp_profile.layer_count == 7) {
         omp_layer_t *media = &omp_profile.layers[7];
         *media = omp_profile.layers[1];
         memset(media->name, 0, sizeof(media->name));
@@ -276,7 +291,7 @@ static void omp_load(void) {
         media->slider.deadband = 12;
         omp_profile.layer_count = 8;
     }
-    if (omp_enabled && omp_profile.layer_count == 8) {
+    if (omp_enabled && omp_profile.reserved < 2 && omp_profile.layer_count == 8) {
         omp_layer_t *numbers = &omp_profile.layers[8];
         *numbers = omp_profile.layers[1];
         memset(numbers->name, 0, sizeof(numbers->name));

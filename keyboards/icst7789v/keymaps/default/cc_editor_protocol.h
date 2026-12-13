@@ -63,6 +63,10 @@ static bool omp_command(uint8_t *data, uint8_t length) {
         data[2] < 0x71 || data[2] > 0x79) return false;
     const bool get = data[0] == id_custom_get_value;
     const uint8_t id = data[2];
+    if (cc_firmware_override_active && !get && id >= 0x73 && id <= 0x75) {
+        data[0] = id_unhandled;
+        return true;
+    }
     if (id == 0x79 && !get) {
         if (data[3] == 0) {
             omp_preview_active = false;
@@ -128,7 +132,11 @@ static bool omp_command(uint8_t *data, uint8_t length) {
         memcpy(&data[11], &omp_generation, 4);
         data[15] = CC_PCF8575_MATRIX;
         data[16] = 255; // Includes selecting the verified app profile and its active layer over USB.
-        data[17] = 7; // Fixed Tap Dance, momentary restoration, fully editable buttons.
+        data[17] = 15; // Fixed Tap Dance, momentary, editable buttons, held text selection.
+        data[22] = 7; // Raw slider telemetry/calibration, full travel volume, ordered screenshots.
+        data[21] = 3; // Previous-layer action and extended macro steps.
+        data[20] = 2; // Explicit layer structure; counts 7/8 are not legacy migrations.
+        data[19] = cc_firmware_override_active;
         data[18] = 1; // USB startup input guard and matrix-driven MSC shortcut.
         return true;
     }
@@ -184,6 +192,7 @@ static bool omp_command(uint8_t *data, uint8_t length) {
                 cc_activate_layer(previous_layer < omp_layer_count() ? previous_layer :
                                   omp_enabled ? omp_profile.default_layer : 1);
                 omp_layer_changed();
+                cc_previous = cc_active; // History belonged to the replaced profile.
                 cc_dirty = true;
                 return true;
             }

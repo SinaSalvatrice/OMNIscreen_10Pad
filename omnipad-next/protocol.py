@@ -12,11 +12,11 @@ from dataclasses import dataclass
 from uuid import NAMESPACE_OID, uuid5
 
 from hid_backend import load_hidapi
-from key_actions import MACRO_CODE, compile_entry
+from key_actions import BUILTINS, TEXT_SELECTION, MACRO_CODE, compile_entry
 from pad_profile import (PROFILE_SIZE, SD_FIRST_ACTION, SD_LAST_ACTION, SD_PROFILE_SIZE,
                          U16, action_offsets, internal_macros, profile_with_assignments)
 from model import (BASE_GROUPS, COLOR_MODES, EFFECTS, MATRIX_TRIGGER_ZONES,
-                   REACTION_PALETTES, SUBZONES, TRIGGERS, ZONE_LEDS, group_reaction)
+                   REACTION_PALETTES, SUBZONES, TRIGGERS, ZONE_LEDS, group_reaction, new_light)
 
 VIDS = {(0x4F4D, 0x7789), (0xFEED, 0x7789)}
 MATRIX_LAYERS = 9
@@ -81,17 +81,24 @@ class LiveInputs:
     layer: int
     triggers: int
     preview_allowed: bool
+    slider_raw: int | None = None
+    slider_percent: int | None = None
+    slider_valid: bool = False
+    slider_mode: int = 0
+    slider_calibrating: bool = False
 
 
 def prepare_lighting(project):
-    if len(project["layers"]) not in (MATRIX_LAYERS, MATRIX_LAYERS + 1):
+    if not 1<=len(project["layers"])<=12:
         raise ProtocolError("Unerwartete Layer-Anzahl für das LED-Profil.")
     # MZ05 has room for nine independent lighting profiles. The tenth
     # (GAME) currently displays DEFAULT lighting on the device. Never write
     # a fabricated tenth profile over the stored palette/brightness bytes.
     records = {}
     colors = bytearray(COLOR_BYTES)
-    for layer_id, layer in enumerate(project["layers"][:MATRIX_LAYERS]):
+    layers=list(project["layers"][:MATRIX_LAYERS])
+    layers += [{"groups":{g:new_light(g) for g in BASE_GROUPS}} for _ in range(MATRIX_LAYERS-len(layers))]
+    for layer_id, layer in enumerate(layers):
         matrix, frame = (layer["groups"][group] for group in BASE_GROUPS)
         matrix_reaction, frame_reaction = (group_reaction(layer, group) for group in BASE_GROUPS)
         for i, group in enumerate(SUBZONES):
@@ -181,11 +188,14 @@ class Usb:
         return b"".join(self.exchange((0x08, 0, 0x7A, 255, i))[5:20]
                         for i in range(2))
 
-    def read_live_inputs(self):
-        status = self.exchange((0x08, 0, 0x7F), timeout=240)
+    def read_live_inputs(self, *, calibrating=False):
+        status = self.exchange((0x08, 0, 0x7F, *b'SL02', int(calibrating)), timeout=240)
         if status[3:7] != b"NL01":
             raise UnsupportedFirmware("Firmware ohne Live-Feedback")
-        return LiveInputs(*struct.unpack_from("<HHBBB", status, 7))
+        values=struct.unpack_from("<HHBBB", status, 7)
+        if status[14:18]==b'SL02':
+            return LiveInputs(*values,struct.unpack_from('<H',status,18)[0],status[20],bool(status[21]),status[22],bool(status[23]))
+        return LiveInputs(*values)
 
     def send_preview(self, colors, *, serpentine):
         if len(colors) != LIVE_LED_COUNT:
@@ -228,11 +238,36 @@ class Usb:
         size, generation = struct.unpack_from("<HI", info, 9)
         if info[3:7] != b"OMP2" or size not in (PROFILE_SIZE, SD_PROFILE_SIZE):
             raise UnsupportedFirmware("Die Firmware unterstützt dieses Tastenprofil nicht.")
+        if info[19]:
+            raise UnsupportedFirmware('Ein fester Firmware-Override ist aktiv. Unter Gerät den Override entfernen, neu bauen und die neue UF2 flashen, bevor App-Belegungen übertragen werden.')
+        if len(project['layers']) in (7,8) and info[20]<2:
+            raise UnsupportedFirmware('Für genau sieben oder acht frei verwaltete Layer bitte zuerst die aktuelle UF2 flashen. Ältere Firmware würde gelöschte Layer beim Neustart wieder ergänzen.')
         if not info[17] & 4:
             raise UnsupportedFirmware("Für frei belegbare Tasten, K0 und Encoder-Halten bitte die neue UF2 flashen.")
+        if not info[17] & 8 and any(BUILTINS.get(action) == TEXT_SELECTION
+                for layer in project["layers"] for slots in layer["actions"].values()
+                for action in slots.values()):
+            raise UnsupportedFirmware("Für Text markieren mit gehaltenem Linksklick und Umschalt bitte die neue UF2 flashen.")
+        from key_actions import PREVIOUS_LAYER_ACTION,PREVIOUS_LAYER,compile_entry,project_actions
+        referenced={action[8:] for layer in project['layers'] for slots in layer['actions'].values()
+                    for action in slots.values() if action.startswith('library:')}
+        data_steps=[step for entry in project.get('library',[]) if entry['id'] in referenced
+                    for step in struct.iter_unpack('<BH',compile_entry(entry,action_codes=project_actions(project['layers'])))]
+        previous=any(action==PREVIOUS_LAYER_ACTION for layer in project['layers'] for slots in layer['actions'].values() for action in slots.values())
+        if (previous or any(code==PREVIOUS_LAYER and op>=5 for op,code in data_steps)) and not info[21]&1:
+            raise UnsupportedFirmware('Für „Zur letzten Layer“ bitte zuerst die aktuelle UF2 flashen.')
+        if any(op>=5 for op,code in data_steps) and not info[21]&2:
+            raise UnsupportedFirmware('Für Layer-/Systemaktionen im erweiterten Makro bitte zuerst die aktuelle UF2 flashen.')
+        if project.get('slider_calibration') is not None and not info[22]&1:
+            raise UnsupportedFirmware('Für die Reglerkalibrierung bitte zuerst die aktuelle UF2 flashen.')
+        screenshot=any(action=='Screenshot' for layer in project['layers'] for slots in layer['actions'].values() for action in slots.values())
+        if (screenshot or any(code==0x0A16 and op!=4 for op,code in data_steps)) and not info[22]&4:
+            raise UnsupportedFirmware('Für die korrigierte Screenshot-Ausgabe bitte zuerst die aktuelle UF2 flashen.')
         sd_enabled = size == SD_PROFILE_SIZE and bool(info[16] & 128)
         if migrate_sd and not sd_enabled:
             raise UnsupportedFirmware("Bitte die Firmware mit der SD-Dateiverwaltung flashen.")
+        if info[8] and len(project["layers"])>info[8]:
+            raise UnsupportedFirmware(f"Dieses Pad unterstützt höchstens {info[8]} Layer.")
         current = self.read_key_profile(size) if info[7] else None
         entries = project.get("library", ())
         card = self.sd_card() if sd_enabled and (migrate_sd or any(
@@ -338,8 +373,8 @@ class Usb:
                          + payload.tints[PALETTE_OFFSET:])
         if layer is not None:
             if not 0 <= layer < MATRIX_LAYERS:
-                raise ProtocolError("GAME verwendet am Pad derzeit die DEFAULT-Beleuchtung. "
-                                    "Die GAME-LED-Einstellungen bleiben im PC-Projekt.")
+                raise ProtocolError("Das Pad speichert neun eigene Lichtprofile. Weitere Layer verwenden "
+                                    "das Startlayer-Licht; ihre eigenen LED-Einstellungen bleiben im PC-Projekt.")
             if stored_version != LIGHTING_VERSION:
                 raise ProtocolError("Einmalig alle Layer speichern, um das LED-Speicherformat zu aktualisieren.")
             selected = {(layer, z) for z in range(len(SUBZONES))}

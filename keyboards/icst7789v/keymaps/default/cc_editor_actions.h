@@ -1,7 +1,9 @@
 // Runtime actions. Every press keeps its original configuration until release.
 #pragma once
+#include "cc_firmware_override.h"
 #include "action.h"
 #include "cc_editor_modifiers.h"
+#include "cc_editor_macro_codes.h"
 #include "cc_editor_momentary.h"
 
 typedef struct {
@@ -32,12 +34,36 @@ static uint8_t omp_macro_held_count;
 static uint16_t omp_macro_queue[8];
 static uint8_t omp_macro_head, omp_macro_tail;
 static bool omp_macro_sd;
+static const uint8_t *omp_macro_firmware;
+static uint32_t omp_macro_firmware_position, omp_macro_firmware_length;
 static uint32_t omp_macro_sd_started;
 static uint16_t omp_held_codes[32];
 static uint8_t omp_held_refs[32];
 static uint16_t omp_taps[32];
 static uint8_t omp_tap_head, omp_tap_tail;
 static uint16_t omp_tap_active, omp_tap_timer;
+static int16_t omp_volume_current=-1,omp_volume_target=-1;
+static bool omp_macro_deferred,omp_screenshot_down;
+static uint8_t omp_deferred_step[3];
+static uint16_t omp_screenshot_at;
+static bool omp_screenshot_key(uint16_t code) {
+    return code==22 || (IS_QK_MODS(code) && QK_MODS_GET_BASIC_KEYCODE(code)==22);
+}
+static bool omp_screenshot_mods(void) {
+    return (omp_mod_refs[1] || omp_mod_refs[5]) && (omp_mod_refs[3] || omp_mod_refs[7]) &&
+           !(omp_mod_refs[0] || omp_mod_refs[2] || omp_mod_refs[4] || omp_mod_refs[6]);
+}
+static uint16_t omp_tap_hold_ms(uint16_t code) {
+    return code==0x0A16u || (omp_screenshot_key(code) && omp_screenshot_mods()) ? 40u : 8u;
+}
+static void omp_volume_update(int16_t value,int16_t reference,bool reverse) {
+    int16_t target=((uint32_t)value*50u+511u)/1023u;
+    if (omp_volume_current<0) {
+        int16_t initial=((uint32_t)reference*50u+511u)/1023u;
+        omp_volume_current=reverse ? 50-initial : initial;
+    }
+    omp_volume_target=reverse ? 50-target : target;
+}
 
 // A synchronous TFT draw can span several taps or extend a short HID pulse.
 static bool omp_display_waits_for_input(void) {
@@ -50,6 +76,23 @@ static bool omp_display_waits_for_input(void) {
 }
 
 static void omp_emit(uint16_t code, bool pressed) {
+    if (code == OMP_ACTION_PREVIOUS_LAYER) {
+        if (pressed && cc_previous < omp_profile.layer_count && cc_previous != cc_active)
+            layer_move(cc_previous);
+        return;
+    }
+    if (code == OMP_ACTION_TEXT_SELECT) {
+        // Both components share the normal ownership/refcount mechanism.
+        // Releasing this action must not release another held Shift/click.
+        if (pressed) {
+            omp_emit(KC_LSFT, true);
+            omp_emit(MS_BTN1, true);
+        } else {
+            omp_emit(MS_BTN1, false);
+            omp_emit(KC_LSFT, false);
+        }
+        return;
+    }
     if (code <= KC_TRNS || omp_device_action(code, pressed) || omp_native_lighting(code, pressed)) return;
     uint8_t slot;
     for (slot = 0; slot < ARRAY_SIZE(omp_held_codes); ++slot) {
@@ -72,13 +115,14 @@ static void omp_emit(uint16_t code, bool pressed) {
     if (IS_QK_MODS(code)) {
         const uint8_t key = QK_MODS_GET_BASIC_KEYCODE(code);
         const uint8_t mods = omp_mod_mask(code);
-        // Send the key and its modifiers in the same keyboard report.
-        const bool changed = omp_mod_change(mods, pressed);
-        if (key != KC_NO) {
-            if (pressed) register_code(key);
-            else unregister_code(key);
-        } else if (changed) {
-            send_keyboard_report();
+        // Follow QMK/Windows chord ordering: modifiers first, then key;
+        // release the key while its modifiers are still present.
+        if (pressed) {
+            omp_mod_update(mods,true);
+            if (key!=KC_NO) register_code(key);
+        } else {
+            if (key!=KC_NO) unregister_code(key);
+            omp_mod_update(mods,false);
         }
         return;
     }
@@ -127,15 +171,20 @@ static bool omp_macro_code(uint16_t code) {
 static void omp_macro_stop(void) {
     if (omp_macro_sd) cc_sd_play_cancel();
     omp_macro_sd = false;
+    omp_macro_firmware = NULL;
+    omp_macro_deferred=omp_screenshot_down=false;
     for (uint8_t i = 0; i < omp_macro_held_count; ++i) omp_emit(omp_macro_held[i], false);
     omp_macro_held_count = 0;
     omp_macro_running = false;
 }
 
 static void omp_start_macro(uint16_t code) {
-    bool sd = code >= CC_SD_FIRST_ACTION;
+    const uint8_t *firmware_data = NULL;
+    uint32_t firmware_length = 0;
+    const bool firmware = cc_fw_macro(code, &firmware_data, &firmware_length);
+    bool sd = !firmware && code >= CC_SD_FIRST_ACTION;
     uint16_t index = code - QK_MACRO_0;
-    if (sd ? !omp_profile.sd_volume : index >= omp_profile.snippet_count) return;
+    if (!firmware && (sd ? !omp_profile.sd_volume : index >= omp_profile.snippet_count)) return;
     if (omp_macro_running) {
         uint8_t next = (omp_macro_tail + 1u) % ARRAY_SIZE(omp_macro_queue);
         if (next != omp_macro_head) {
@@ -145,7 +194,12 @@ static void omp_start_macro(uint16_t code) {
         return;
     }
     omp_macro_sd = sd;
-    if (sd) {
+    omp_macro_firmware = firmware_data;
+    omp_macro_firmware_length = firmware_length;
+    omp_macro_firmware_position = 0;
+    if (firmware) {
+        // Bytecode remains in RP2040 flash, with no EEPROM pool or SD limit.
+    } else if (sd) {
         omp_macro_sd_started = timer_read32();
         cc_sd_play_start(code, omp_profile.sd_volume);
     } else {
@@ -174,6 +228,7 @@ static void cc_fixed_release_all(void);
 
 static void omp_release_all(void) {
     cc_fixed_release_all();
+    omp_volume_current=omp_volume_target=-1;
     for (uint8_t i = 0; i < OMP_KEYS; ++i) {
         if (omp_keys[i].holding) omp_key_emit(i, omp_keys[i].held_code, false);
         memset(&omp_keys[i], 0, sizeof(omp_keys[i]));
@@ -292,7 +347,7 @@ static void omp_actions_tick(void) {
             omp_macro_stop();
     }
     if (omp_tap_active) {
-        if (timer_elapsed(omp_tap_timer) < 8) return;
+        if (timer_elapsed(omp_tap_timer) < omp_tap_hold_ms(omp_tap_active)) return;
         omp_emit(omp_tap_active, false);
         omp_tap_active = 0;
         omp_tap_timer = timer_read();
@@ -311,9 +366,23 @@ static void omp_actions_tick(void) {
         omp_macro_head = (omp_macro_head + 1u) % ARRAY_SIZE(omp_macro_queue);
         omp_start_macro(next);
     }
+    if (!omp_macro_running && omp_volume_current>=0 && omp_volume_target>=0 && omp_volume_current!=omp_volume_target) {
+        if (cc_slider_calibration_active()) {omp_volume_current=omp_volume_target=-1;return;}
+        const bool up=omp_volume_target>omp_volume_current;
+        omp_tap(up ? KC_VOLU : KC_VOLD);omp_volume_current+=up ? 1 : -1;
+        return;
+    }
     if (!omp_macro_running || timer_elapsed(omp_macro_timer) < omp_macro_wait) return;
     uint8_t step[3];
-    if (omp_macro_sd) {
+    if (omp_macro_deferred) {memcpy(step,omp_deferred_step,3);omp_macro_deferred=false;}
+    else if (omp_macro_firmware) {
+        if (omp_macro_firmware_position + sizeof(step) > omp_macro_firmware_length) {
+            omp_macro_stop();
+            return;
+        }
+        memcpy(step, omp_macro_firmware + omp_macro_firmware_position, sizeof(step));
+        omp_macro_firmware_position += sizeof(step);
+    } else if (omp_macro_sd) {
         int8_t available = cc_sd_play_next(step);
         if (available < 0) omp_macro_stop();
         if (available <= 0) return;
@@ -326,13 +395,19 @@ static void omp_actions_tick(void) {
         omp_macro_position += sizeof(step);
     }
     uint16_t code = step[1] | ((uint16_t)step[2] << 8);
-    if (omp_macro_sd) {
-        bool valid = step[0] == 4 ? code > 0 && code <= 60000 :
-            step[0] >= 1 && step[0] <= 3 && code >= 4 && code <= 0x1FFF;
+    if (step[0]==3 && omp_screenshot_down && (omp_screenshot_key(code) || code==225 || code==229 || code==227 || code==231) && timer_elapsed(omp_screenshot_at)<40u) {
+        memcpy(omp_deferred_step,step,3);omp_macro_deferred=true;
+        omp_macro_timer=timer_read();omp_macro_wait=40u-timer_elapsed(omp_screenshot_at);return;
+    }
+    {
+        bool valid = omp_macro_step_valid(step[0],code);
         bool held = false;
-        for (uint8_t i = 0; i < omp_macro_held_count; ++i) held |= omp_macro_held[i] == code;
-        if (!valid || (step[0] == 2 && (held || omp_macro_held_count == ARRAY_SIZE(omp_macro_held))) ||
-            (step[0] == 3 && !held)) {
+        for (uint8_t i = 0; i < omp_macro_held_count; ++i) {
+            held |= omp_macro_held[i] == code;
+            if (step[0]==6 && IS_QK_MOMENTARY(code) && IS_QK_MOMENTARY(omp_macro_held[i])) valid=false;
+        }
+        if (!valid || ((step[0] == 2 || step[0] == 6) && (held || omp_macro_held_count == ARRAY_SIZE(omp_macro_held))) ||
+            ((step[0] == 3 || step[0] == 7) && !held)) {
             omp_macro_stop();
             return;
         }
@@ -340,17 +415,19 @@ static void omp_actions_tick(void) {
     omp_macro_timer = timer_read();
     omp_macro_wait = 8;
     switch (step[0]) {
-        case 1: omp_tap(code); break;
-        case 2:
+        case 1: case 5: omp_tap(code); break;
+        case 2: case 6:
             if (omp_macro_held_count < ARRAY_SIZE(omp_macro_held)) {
                 omp_macro_held[omp_macro_held_count++] = code;
                 omp_emit(code, true);
+                if (omp_screenshot_key(code) && omp_screenshot_mods()) {omp_screenshot_down=true;omp_screenshot_at=timer_read();}
             }
             break;
-        case 3:
+        case 3: case 7:
             for (uint8_t i = 0; i < omp_macro_held_count; ++i) {
                 if (omp_macro_held[i] == code) {
                     omp_emit(code, false);
+                    if (omp_screenshot_key(code)) omp_screenshot_down=false;
                     omp_macro_held[i] = omp_macro_held[--omp_macro_held_count];
                     break;
                 }
@@ -363,6 +440,7 @@ static void omp_actions_tick(void) {
 static void omp_layer_changed(void) {
     if (omp_last_layer == cc_active) return;
     omp_last_layer = cc_active;
+    omp_volume_current=omp_volume_target=-1;
     omp_slider_reference = -1;
     omp_matrix_override = false;
     omp_brightness_override[0] = omp_brightness_override[1] = 255;
@@ -378,7 +456,8 @@ static uint16_t omp_slider_median(uint16_t a, uint16_t b, uint16_t c) {
 }
 
 static uint16_t omp_slider_filter_adc(uint16_t sample, uint16_t previous) {
-    const omp_slider_t *slider = omp_enabled ? &omp_profile.layers[cc_active].slider : NULL;
+    const omp_slider_t *slider = omp_enabled ? &omp_profile.layers[cc_active].slider :
+        cc_visual_profile_available && omp_profile.layer_count ? &omp_profile.layers[0].slider : NULL;
     const uint16_t minimum = slider ? slider->minimum : 0;
     const uint16_t maximum = slider ? slider->maximum : 1023;
     // 2.5% of calibrated travel (26 counts at full range), at least 4.
@@ -397,7 +476,8 @@ static uint16_t omp_slider_filter_adc(uint16_t sample, uint16_t previous) {
 // A larger logical value follows the physically corrected orientation.
 // The existing reverse field is an optional override, including old profiles.
 static uint16_t omp_slider_value(uint16_t raw) {
-    const omp_slider_t *slider = omp_enabled ? &omp_profile.layers[cc_active].slider : NULL;
+    const omp_slider_t *slider = omp_enabled ? &omp_profile.layers[cc_active].slider :
+        cc_visual_profile_available && omp_profile.layer_count ? &omp_profile.layers[0].slider : NULL;
     uint16_t minimum = slider ? slider->minimum : 0;
     uint16_t maximum = slider ? slider->maximum : 1023;
     if (raw < minimum) raw = minimum;
@@ -412,6 +492,13 @@ static void omp_slider_update(int16_t value) {
         omp_slider_reference = value;
         return;
     }
+    if (cc_slider_calibration_active()) {omp_volume_current=omp_volume_target=-1;omp_slider_reference=value;return;}
+    const bool volume_forward=slider->low==KC_VOLD && slider->high==KC_VOLU;
+    const bool volume_reverse=slider->low==KC_VOLU && slider->high==KC_VOLD;
+    if (slider->mode==5 || (slider->mode==1 && (volume_forward || volume_reverse))) {
+        omp_volume_update(value,omp_slider_reference,volume_reverse);
+        omp_slider_reference=value;return;
+    }
     int16_t delta = value - omp_slider_reference;
     const uint8_t deadband = slider->deadband < 26u ? 26u : slider->deadband;
     if (!delta || (delta > -(int16_t)deadband && delta < deadband)) return;
@@ -420,13 +507,6 @@ static void omp_slider_update(int16_t value) {
         if (slider->mode != 3) omp_brightness_override[0] = brightness;
         if (slider->mode != 2) omp_brightness_override[1] = brightness;
         omp_slider_reference = value;
-    } else if (slider->mode == 5) {
-        // Fallback must work with no PC app: emit relative volume events.
-        // The editor can still read telemetry, but must not apply volume twice.
-        if (delta >= slider->step || delta <= -(int16_t)slider->step) {
-            omp_tap(delta > 0 ? KC_VOLU : KC_VOLD);
-            omp_slider_reference += delta > 0 ? slider->step : -(int16_t)slider->step;
-            }
     } else if (slider->mode == 1 && (delta >= slider->step || delta <= -(int16_t)slider->step)) {
         omp_tap(delta > 0 ? slider->high : slider->low);
         omp_slider_reference += delta > 0 ? slider->step : -(int16_t)slider->step;

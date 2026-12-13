@@ -20,6 +20,7 @@ class LiveUsb:
         self.last_frame = None
         self.last_sent = 0
         self.serpentine = False
+        self.calibrating=False
         self.info = DeviceInfo("OmniPad wird gesucht …")
 
     def connect(self):
@@ -37,7 +38,7 @@ class LiveUsb:
         try:
             if not self.connection:
                 self.connect()
-            inputs = self.connection.read_live_inputs()
+            inputs = self.connection.read_live_inputs(calibrating=True) if self.calibrating else self.connection.read_live_inputs()
             if colors is not None and inputs.preview_allowed and inputs.layer == preview_layer:
                 if colors != self.last_frame or now - self.last_sent >= 0.2:
                     self.last_frame = colors if self.connection.send_preview(

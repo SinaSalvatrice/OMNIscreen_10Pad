@@ -48,6 +48,12 @@ static uint16_t cc_slider_pct = 0;
 static uint16_t cc_slider_last_sample = 0;
 static uint16_t cc_slider_last_drawn = UINT16_MAX;
 static bool cc_slider_valid = false;
+static uint16_t cc_slider_adc;
+static bool cc_slider_calibrating;
+static uint32_t cc_slider_calibration_seen;
+static bool cc_slider_calibration_active(void) {
+    return cc_slider_calibrating && timer_elapsed32(cc_slider_calibration_seen)<1500u;
+}
 // Physical switch status is tracked separately from QMK Tap Dance.
 static bool cc_matrix_down[CC_KEY_COUNT] = {false};
 static matrix_row_t cc_matrix_sampled[MATRIX_ROWS];
@@ -217,51 +223,8 @@ static void cc_background(const char *footer, uint16_t footer_color) {
     if (footer) cc_draw_text(7, 225, footer, 1, footer_color);
 }
 
-static void cc_layer_key_tile(uint8_t i, uint8_t selected, const cc_layer_desc_t *desc, uint16_t accent) {
-    // Coordinates come from the physical-key geometry in layer_system.json.
-    // K5 is double-height; K9 is double-width; K10 is bottom-right.
-    const cc_key_shape_t *shape = &cc_key_shapes[i];
-    const uint16_t x = shape->x;
-    const uint16_t y = shape->y;
-    const uint16_t w = shape->w;
-    const uint16_t h = shape->h;
-    const omp_key_t *key = omp_enabled ? &omp_profile.layers[selected].keys[i] : NULL;
-    const char *label = key ? key->label : desc->labels[i];
-    const bool highlight = cc_last_key == i;
-    lcd_fill(x, y, w, h, highlight ? 0x3A90 : 0x29E8);
-    lcd_fill(x, y, w, 2, highlight ? accent : 0x426A);
-    cc_draw_text(x + 4, y + 5, "K", 1, 0xAD75);
-    if (i < 9) {
-        char number[2] = {(char)('1' + i), 0};
-        cc_draw_text(x + 10, y + 5, number, 1, 0xAD75);
-    } else {
-        cc_draw_text(x + 10, y + 5, "10", 1, 0xAD75);
-    }
-    if (key && key->mode) {
-        cc_draw_text(x + w - 22, y + 5, key->mode == 2 ? "SEQ" : "TD", 1, accent);
-    }
-    const uint8_t columns = MIN(11u, (w - 8u) / 6u);
-    const uint8_t length = MIN(strlen(label), 11u);
-    uint8_t first = MIN(columns, length);
-    if (length > columns) {
-        for (uint8_t i = first; i > 0; --i) {
-            if (label[i] == ' ') {
-                first = i;
-                break;
-            }
-        }
-    }
-    char line[12] = {0};
-    memcpy(line, label, first);
-    const uint16_t top = y + h / 2u;
-    cc_draw_text(x + 5, top, line, 1, C_WHITE);
-    if (length > first) {
-        const char *rest = label + first + (label[first] == ' ');
-        memset(line, 0, sizeof(line));
-        memcpy(line, rest, MIN(strlen(rest), columns));
-        cc_draw_text(x + 5, top + 10, line, 1, C_WHITE);
-    }
-}
+static void cc_map_native_key(uint8_t i, uint8_t selected, const cc_layer_desc_t *desc, omp_key_t *key);
+#include "cc_layer_map.h"
 
 // Renderers for distinct protected system screens. The settings/tester
 // controls themselves remain firmware-owned; themes never change their actions.
@@ -308,19 +271,20 @@ static void cc_navigation_screen(void) {
 static void cc_layer_screen(bool full_redraw) {
     static uint8_t drawn_layer, drawn_active, drawn_key = UINT8_MAX;
     static bool drawn_display_mode, drawn_app;
-    static uint32_t drawn_generation;
+    static uint32_t drawn_generation, drawn_names;
+    const uint32_t names = cc_sd_name_generation();
     const uint8_t selected = cc_preview;
     const cc_layer_desc_t *desc = &cc_layers[selected < CC_LAYER_COUNT ? selected : 0];
     const uint16_t accent = cc_visual_profile_available ? cc_view_accent() : desc->accent_rgb565;
     if (full_redraw || selected != drawn_layer || cc_active != drawn_active ||
         cc_display_mode != drawn_display_mode || omp_enabled != drawn_app ||
-        omp_generation != drawn_generation) {
+        omp_generation != drawn_generation || names != drawn_names) {
         cc_background(cc_default_footer, cc_view_accent());
         lcd_fill(7, 33, 109, 171, 0x2186);
         lcd_fill(7, 33, 109, 4, accent);
         cc_draw_icon(selected, accent);
         cc_draw_text(12, 151, omp_enabled ? omp_profile.layers[selected].name : desc->name, 2, C_WHITE);
-        cc_draw_text(12, 180, "K9 2X CC  K0 2X DEF", 1, accent);
+        cc_draw_text(12, 180, omp_enabled ? "APP PROFIL" : "K9 2X CC  K0 2X DEF", 1, accent);
         cc_draw_text(12, 192, selected == cc_active ? "ACTIVE" : "PREVIEW", 1, C_WHITE);
         for (uint8_t i = 0; i < CC_KEY_COUNT; ++i) cc_layer_key_tile(i, selected, desc, accent);
         drawn_layer = selected;
@@ -328,6 +292,7 @@ static void cc_layer_screen(bool full_redraw) {
         drawn_display_mode = cc_display_mode;
         drawn_app = omp_enabled;
         drawn_generation = omp_generation;
+        drawn_names = names;
     } else if (cc_last_key != drawn_key) {
         if (drawn_key < CC_KEY_COUNT) cc_layer_key_tile(drawn_key, selected, desc, accent);
         if (cc_last_key < CC_KEY_COUNT) cc_layer_key_tile(cc_last_key, selected, desc, accent);
@@ -714,3 +679,30 @@ static void cc_redraw(void) {
 }
 
 #include "cc_controls.h"
+
+// Describe exactly the standalone gestures without changing their routing.
+static void cc_map_native_key(uint8_t i, uint8_t selected, const cc_layer_desc_t *desc, omp_key_t *key) {
+    // A display-only sentinel keeps local actions such as REC/BANK/BACK
+    // visible even though they intentionally have no host keycode.
+    key->codes[0] = desc->taps[i] ? desc->taps[i] : 0xFFFFu;
+    cc_map_copy(key->label, desc->labels[i], 11);
+    if (selected == CC_RGB_LAYER) return; // Local RGB controls precede tap dance.
+    if (i == 4 && omp_fixed_base_code(selected, i) == KC_LSFT) {
+        key->mode = 1;
+        key->codes[1] = 0x5200u + (selected == CC_GAME_LAYER ? 1u : CC_GAME_LAYER);
+        key->codes[4] = KC_LSFT;
+        return;
+    }
+    if (i == 8 && omp_fixed_base_code(selected, i) == KC_LCTL) {
+        key->mode = 1;
+        key->codes[1] = 0x5200u; // Immediate Ctrl's standalone double tap.
+        key->codes[4] = KC_LCTL;
+        return;
+    }
+    if (selected == CC_NUMBERS_LAYER || selected == CC_GAME_LAYER ||
+        (i == 8 && selected != 4 && selected != CC_MACRO_LAYER) || cc_td_dest[i] == 255) return;
+    key->mode = 1;
+    key->codes[1] = 0x5200u + cc_td_dest[i];
+    if (selected != CC_MACRO_LAYER)
+        key->codes[4] = selected == CC_NAV_LAYER && i == 1 ? KC_PGDN : key->codes[0];
+}

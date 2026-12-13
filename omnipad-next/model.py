@@ -1,9 +1,10 @@
 """OmniPad Next: validated, atomic local projects; no firmware writes."""
 from __future__ import annotations
 import json
+from copy import deepcopy
 import os
 from pathlib import Path
-from key_actions import BUTTON_ACTION_KEYS, BUILTINS, KEY_MODES, LEGACY_EMPTY, LIBRARY_PREFIX, compile_entry, valid_library_id
+from key_actions import BUTTON_ACTION_KEYS, BUILTINS, KEY_MODES, LEGACY_EMPTY, LIBRARY_PREFIX, compile_entry, valid_library_id, project_actions
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYER_DATA = json.loads((ROOT / "design/layer_system.json").read_text(encoding="utf-8"))
@@ -109,7 +110,7 @@ def new_project():
             modes["K5"] = "Tap Dance"
         if modes:
             layer["key_modes"] = modes
-    return {"schema": SCHEMA, "active_layer": 1, "layers": layers,
+    return {"schema": SCHEMA, "layer_schema": 2, "default_layer": 1, "active_layer": 1, "layers": layers,
             "display_templates": {name: "" for name in SCREENS}, "library": []}
 
 
@@ -154,7 +155,7 @@ def migrate_layers(p):
             if "K0" not in actions:
                 actions["K0"] = dict(actions.get("Zusatzbutton", {g: LEGACY_EMPTY for g in GESTURES}))
         old_count = len(layers)
-        if old_count < len(LAYER_IDS) and [x.get("id") for x in layers] == list(LAYER_IDS[:old_count]):
+        if p.get("layer_schema")!=2 and old_count < len(LAYER_IDS) and [x.get("id") for x in layers] == list(LAYER_IDS[:old_count]):
             defaults = new_project()["layers"]
             for i in range(old_count, len(LAYER_IDS)):
                 layers.append(defaults[i])
@@ -173,16 +174,47 @@ def migrate_layers(p):
                         actions.get(GESTURES[1], "Unbelegt") == "Unbelegt"):
                     layer.setdefault("key_modes", {})["K5"] = "Tap Dance"
                     actions[GESTURES[1]] = "Layer: GAME"
+        p["layer_schema"]=2
+        p.setdefault("default_layer",next((i for i,l in enumerate(layers) if l.get("id")=="DEFAULT"),0))
     return p
+
+
+def layer_spec(project,index):
+    layer=project["layers"][index]
+    identity=layer.get("template_id",layer["id"])
+    if identity in LAYER_IDS:
+        return LAYER_DATA["layers"][LAYER_IDS.index(identity)]
+    return {"name":layer["name"],"accent":layer.get("accent","#55A69D"),
+            "keys":[{"tap":"KC_NO","label":"-"} for _ in range(10)],
+            "encoder":{"press":"KC_NO","cw":"KC_NO","ccw":"KC_NO"}}
 
 
 def validate(p):
     if not isinstance(p, dict) or p.get("schema") != SCHEMA:
         raise ValueError("Unbekanntes OmniPad-Projektformat.")
-    if type(p.get("active_layer")) is not int or not 0 <= p["active_layer"] < len(LAYER_IDS):
+    if not isinstance(p.get("layers"),list) or not 1<=len(p["layers"])<=12:
+        raise ValueError("Das Projekt benötigt 1 bis 12 Layer.")
+    if type(p.get("active_layer")) is not int or not 0<=p["active_layer"]<len(p["layers"]):
         raise ValueError("Ungültiger aktiver Layer.")
-    if not isinstance(p.get("layers"), list) or len(p["layers"]) != len(LAYER_IDS):
-        raise ValueError("Das Projekt benötigt alle Firmware-Layer.")
+    if type(p.get("default_layer",0)) is not int or not 0<=p.get("default_layer",0)<len(p["layers"]):
+        raise ValueError("Ungültiger Startlayer.")
+    for layer in p["layers"]:
+        if (not isinstance(layer,dict) or not isinstance(layer.get("id"),str) or not layer["id"]
+                or not isinstance(layer.get("name"),str)):
+            raise ValueError("Ungültiger Layer.")
+        if (not isinstance(layer.get("wire_names",[]),list) or
+                any(not isinstance(name,str) for name in layer.get("wire_names",[]))):
+            raise ValueError("Ungültige Layer-Namenshistorie.")
+    manifest=p.get("device_layers",[])
+    if (not isinstance(manifest,list) or len(manifest)>12 or any(
+        not isinstance(item,dict) or not isinstance(item.get("id"),str) or not item["id"]
+        or not isinstance(item.get("name"),str) for item in manifest)):
+        raise ValueError("Ungültige Zuordnung der gespeicherten Gerätelayer.")
+    if len({item["id"] for item in manifest})!=len(manifest):
+        raise ValueError("Doppelte Identität in gespeicherten Gerätelayern.")
+    if 'slider_calibration' in p:
+        from slider_settings import validate_calibration
+        validate_calibration(p['slider_calibration'])
     ids = set()
     entries = p.get("library", [])
     if not isinstance(entries, list):
@@ -195,12 +227,19 @@ def validate(p):
                         or entry.get("kind") == "macro" and isinstance(entry.get("steps"), list)
                         and all(isinstance(step, list) and len(step) == 2 for step in entry["steps"]))):
             raise ValueError("Ungültiger Eintrag in der Snippetbibliothek.")
-        compile_entry(entry)
+        compile_entry(entry,action_codes=project_actions(p["layers"]))
         ids.add(entry["id"])
-    choices = set(BUILTINS) | {LEGACY_EMPTY} | {LIBRARY_PREFIX + identifier for identifier in ids}
+    choices = set(project_actions(p["layers"])) | {LEGACY_EMPTY} | {LIBRARY_PREFIX + identifier for identifier in ids}
     for i, layer in enumerate(p["layers"]):
-        if not isinstance(layer, dict) or layer.get("id") != LAYER_IDS[i]:
-            raise ValueError("Layer-Reihenfolge ist ungültig.")
+        from layer_operations import check_name
+        if (not isinstance(layer,dict) or not isinstance(layer.get("id"),str) or not layer["id"]
+                or any(previous.get("id")==layer["id"] for previous in p["layers"][:i])):
+            raise ValueError("Layer-Identität ist ungültig.")
+        check_name(p,layer.get("name"),i)
+        if "accent" in layer and not valid_color(layer["accent"]):
+            raise ValueError("Ungültige Layerfarbe.")
+        if layer.get("template_id") is not None and layer["template_id"] not in LAYER_IDS:
+            raise ValueError("Unbekannte Layer-Vorlage.")
         groups = layer.get("groups")
         if not isinstance(groups, dict) or any(not valid_light(groups.get(z)) for z in ZONES):
             raise ValueError("Ungültige LED-Einstellungen.")
@@ -222,6 +261,9 @@ def validate(p):
             for name, mode in modes.items()
         ):
             raise ValueError("Ungültiger Modus für eine Taste.")
+        terms=layer.get('key_terms',{})
+        if not isinstance(terms,dict) or any(k not in BUTTON_ACTION_KEYS or type(v) is not int or not 80<=v<=2000 for k,v in terms.items()):
+            raise ValueError('Ungültige Tap-Dance-Zeit.')
         for gestures in layer["actions"].values():
             if not isinstance(gestures, dict) or any(
                 k not in GESTURES or not isinstance(v, str) or v not in choices
@@ -249,6 +291,8 @@ def load_project(path):
     with Path(path).open("r", encoding="utf-8") as f:
         project = validate(migrate_layers(json.load(f)))
     project.setdefault("library", [])
+    from workflow import refresh_project_workflows
+    refresh_project_workflows(project)
     for layer in project["layers"]:
         for group in BASE_GROUPS:
             light = layer["groups"][group]

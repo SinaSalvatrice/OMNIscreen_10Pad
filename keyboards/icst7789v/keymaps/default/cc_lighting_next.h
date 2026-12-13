@@ -150,7 +150,9 @@ static void cc_next_lighting_tick(uint32_t now) {
     const bool serpentine = cc_rgb.zone_map[5] == cc_default_matrix_zone(5, true);
     // GAME is QMK layer 9. MZ05 has nine persistent lighting slots;
     // use DEFAULT lighting rather than accidentally decoding palette bytes.
-    const uint8_t layer = cc_active < (version >= 5 ? CC_NEXT_LAYER_COUNT : 8u) ? cc_active : 1u;
+    const uint8_t light_count=version>=5 ? CC_NEXT_LAYER_COUNT : 8u;
+    const uint8_t fallback=omp_enabled ? (omp_profile.default_layer<light_count ? omp_profile.default_layer : 0u) : 1u;
+    const uint8_t layer=cc_active<light_count ? cc_active : fallback;
     if (cc_next_event_layer != layer) {
         cc_next_event_layer = layer;
         cc_next_event_armed = 0;

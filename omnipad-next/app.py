@@ -11,15 +11,18 @@ from uuid import uuid4
 from tkinter import colorchooser, filedialog, messagebox, ttk
 from xml.etree import ElementTree
 
+from assignment_operations import INPUTS,copy_assignments,paste_assignments,clear_assignments,assignment_changes,undo_assignment_changes
+from layer_operations import clear_layers
+from firmware_override import prepare_override,build_override
 from device import LiveUsb
-from key_actions import (LAYER_ACTIONS, MOMENTARY_ACTIONS, SYSTEM_ACTIONS, momentary_allowed, BUILTINS, DEFAULT_ACTION, FUNCTIONS, InternalMacroCapacityError, KEY_MODES, LEGACY_EMPTY,
-                         LETTERS, LIBRARY_PREFIX, MEDIA, MOUSE, NAVIGATION, NO_ACTION,
+from key_actions import (FACTORY_ACTIONS, LAYER_ACTIONS, MOMENTARY_ACTIONS, SYSTEM_ACTIONS, momentary_allowed, BUILTINS, DEFAULT_ACTION, FUNCTIONS, InternalMacroCapacityError, KEY_MODES, LEGACY_EMPTY,
+                         LETTERS, LIBRARY_PREFIX, MEDIA, MOUSE, project_actions, NAVIGATION, NO_ACTION,
                          NUMBERS, SHORTCUTS)
 from library_editor import LibraryEditor
 from pad_profile import BUTTON_NAMES, KEY_NAMES, ROTATION_ACTIONS, SLIDER_ACTIONS, fixed_key_code, locked_key, key_display_state
 from protocol import prepare_lighting, ProtocolError
 from model import (BASE_GROUPS, COLOR_MODES, EFFECTS, GESTURES,
-                   LAYER_DATA, LAYER_IDS, NAMES, PROTECTED,
+                   LAYER_DATA, LAYER_IDS, NAMES, PROTECTED, layer_spec,
                    REACTION_PALETTES, REACTION_SCOPES, ROOT, SCREENS, TRIGGERS, load_project,
                    new_project, save_project)
 from renderer import Pulse, hexrgb, render
@@ -93,6 +96,12 @@ class App:
         self.view = "LEDs"
         self.zone = "matrix"
         self.led_tab = 0
+        self.selected_keys={'K1'}
+        self.assignment_clipboard=[]
+        self.clear_history=[]
+        self.assignment_menu=None
+        self.multi_select=tk.BooleanVar(value=False)
+        self.selection_status=tk.StringVar(value='1 Taste ausgewählt')
         self.selected_key = "K1"
         self.selected_gesture = "1×"
         self.selected_entry = None
@@ -103,6 +112,9 @@ class App:
         self._loading = False
         self.usb = LiveUsb()
         self.usb_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="OmniPad USB")
+        self.firmware_worker=ThreadPoolExecutor(max_workers=1,thread_name_prefix='OmniPad Firmware')
+        self.firmware_future=None
+        self.firmware_status=tk.StringVar(value='Firmware-Override wird erst nach Bestätigung erstellt.')
         self.usb_future = None
         self.sd_running = None
         self.sd_cancel = None
@@ -113,6 +125,8 @@ class App:
         self.live_status = tk.StringVar(value="Warte auf OmniPad …")
         self.pad_layer = None
         self.held_keys = 0
+        self.slider_inputs=None
+        self.slider_dialog=None
         self.key_flash_until = {}
         self.key_buttons = {}
         self.animation_tick = None
@@ -175,15 +189,17 @@ class App:
         self.save_status = tk.StringVar(value="Lokaler Entwurf")
         self.text(top, "Nur PC-Projekt · kein EEPROM-Schreiben", color=MUTED, size=9).pack(
             side="right", padx=12)
-        self.layer_bar = tk.Frame(main, bg=PANEL, padx=14, pady=11)
+        self.layer_bar = tk.Frame(main, bg=PANEL, padx=14, pady=8)
         self.layer_bar.pack(fill="x", pady=(0, 12))
         self.text(self.layer_bar, "Layer", color=MUTED).pack(side="left", padx=(0, 10))
         self.layer_choice = ttk.Combobox(
             self.layer_bar, state="readonly", width=23,
-            values=[f"{i} · {name}" for i, name in enumerate(LAYER_IDS)])
+            values=[f"{i} · {layer['name']}" for i, layer in enumerate(self.project["layers"])])
         self.layer_choice.current(self.layer)
         self.layer_choice.pack(side="left")
         self.layer_choice.bind("<<ComboboxSelected>>", self.select_layer)
+        self.layer_choice.bind("<Button-3>",self.show_layer_context_menu)
+        ttk.Button(self.layer_bar,text="Layer verwalten",command=self.manage_layers).pack(side="left",padx=10)
         self.status = tk.StringVar(value="Neues Projekt · Änderungen werden lokal gespeichert")
         self.text(self.layer_bar, "", color=MUTED, size=9).pack(side="left", padx=6)
         self.status_label = tk.Label(self.layer_bar, textvariable=self.status, bg=PANEL,
@@ -207,6 +223,9 @@ class App:
         return True
 
     def close(self):
+        if self.firmware_future is not None:
+            messagebox.showinfo('Firmware-Build','Bitte den laufenden Firmware-Build abwarten.',parent=self.root)
+            return
         if self.dirty:
             choice = messagebox.askyesnocancel(
                 "Änderungen", "Änderungen vor dem Schließen lokal speichern?",
@@ -216,13 +235,23 @@ class App:
             if choice and not self.save():
                 return
         self.root.after_cancel(self.animation_tick)
+        if self.slider_dialog is not None:self.slider_dialog.destroy()
         self.usb_worker.submit(self.usb.close)
         self.usb_worker.shutdown(wait=False)
+        self.firmware_worker.shutdown(wait=False)
         self.root.destroy()
 
     def show(self, view):
         self.view = view
         self.build_page()
+
+    def refresh_layer_choices(self):
+        self.layer_choice.configure(values=[f"{i} · {layer['name']}" for i,layer in enumerate(self.project["layers"])])
+        self.layer_choice.current(self.layer)
+
+    def manage_layers(self):
+        from layer_manager import LayerManager
+        LayerManager(self)
 
     def select_layer(self, _event=None):
         self.layer = self.layer_choice.current()
@@ -260,14 +289,16 @@ class App:
         return tk.Frame(parent, bg=PANEL, padx=14, pady=14, **kwargs)
 
     def build_device_page(self):
-        box = self.card(self.content)
-        box.pack(fill="both", expand=True)
+        scroll=ScrollFrame(self.content)
+        scroll.pack(fill='both',expand=True)
+        box=scroll.body
         self.text(box, "Gerätestatus", size=17, bold=True).pack(anchor="w")
-        self.text(box, "Die Firmware und ihre Systemgesten werden von dieser App nicht verändert.",
+        self.text(box, "Belegungen können als feste Firmware übernommen werden. Flashen erfolgt ausschließlich separat.",
                   color=MUTED, wrap=620).pack(anchor="w", pady=(8, 15))
         self.text(box, "USB / HID", color=ACCENT, bold=True).pack(anchor="w")
         tk.Label(box, textvariable=self.device_status, bg=PANEL, fg=TEXT,
                  justify="left", anchor="w", wraplength=700).pack(fill="x", pady=8)
+        ttk.Button(box,text='Regler kalibrieren …',command=self.calibrate_slider).pack(anchor='w',pady=8)
         ttk.Button(box, text="Verbindung prüfen (nur lesen)", command=self.check_device).pack(
             anchor="w", pady=(0, 24))
         for line in ("Matrix 30 LEDs  ·  Frame 43 LEDs",
@@ -279,6 +310,40 @@ class App:
         row.pack(anchor="w")
         ttk.Button(row, text="Projekt öffnen", command=self.open_project).pack(side="left", padx=(0, 7))
         ttk.Button(row, text="Speichern unter …", command=self.save_as).pack(side="left")
+        self.text(box,'Feste Firmware-Belegung',size=15,bold=True).pack(anchor='w',pady=(18,6))
+        self.text(box,'Übernimmt Layer und Belegungen einschließlich Makros/Textschnipseln in die UF2. '
+                  'Ein aktiver Override hat Vorrang vor gespeicherten App-Belegungen. Zum erneuten Übertragen zuerst den Override entfernen und die neue UF2 flashen. '
+                  'LED-Profile und Display-Vorlagen sind nicht Teil dieses Belegungsexports.',color=MUTED,wrap=700).pack(anchor='w')
+        row=ttk.Frame(box);row.pack(anchor='w',pady=8)
+        ttk.Button(row,text='App-Belegung als feste Firmware …',command=self.create_firmware_override).pack(side='left')
+        ttk.Button(row,text='Firmware-Override entfernen …',command=lambda:self.create_firmware_override(remove=True)).pack(side='left',padx=8)
+        ttk.Label(box,textvariable=self.firmware_status,wraplength=700).pack(anchor='w')
+        scroll.bind_contents()
+
+    def create_firmware_override(self,remove=False):
+        if self.firmware_future is not None:
+            messagebox.showinfo('Firmware','Ein Firmware-Build läuft bereits.',parent=self.root);return
+        try:prepared=None if remove else prepare_override(self.project)
+        except (ValueError,KeyError) as error:
+            messagebox.showerror('Firmware-Override',str(error),parent=self.root);return
+        detail=('Den festen Override entfernen und die normale Firmware neu bauen?' if remove else
+                f"{prepared['layers']} Layer und {prepared['macros']} Makros/Textschnipsel als feste Firmware übernehmen?\n"
+                f"{prepared['bytes']} Byte Profildaten. Gespeicherte App-Belegungen werden bei aktivem Override übersteuert.")
+        if not messagebox.askyesno('Firmware-Override bestätigen',detail+'\n\nDie bisherige Vorgabe wird gesichert. '
+                                  'Es wird nur eine UF2 gebaut. Erst manuelles Flashen ändert das Pad. Fortfahren?',parent=self.root):return
+        self.firmware_status.set('Firmware wird gebaut … kein Flashen.');self.status.set('Firmware-Build läuft …')
+        self.firmware_future=self.firmware_worker.submit(build_override,ROOT,prepared)
+
+    def calibrate_slider(self):
+        if self.slider_dialog is not None and self.slider_dialog.winfo_exists():self.slider_dialog.lift();return
+        from slider_calibration import SliderCalibration
+        self.slider_dialog=SliderCalibration(self)
+
+    def slider_volume_binding(self):
+        target=self.project['layers'][self.layer]['actions']
+        target['Regler runter']={'1×':'Leiser'};target['Regler hoch']={'1×':'Lauter'}
+        self.mark_changed();self.refresh_key_captions();self.update_key_panel()
+
     def build_sd_page(self):
         self.sd_page = SdPage(self, self.content)
 
@@ -321,7 +386,7 @@ class App:
             return
         self.project, self.path = project, Path(file)
         self.layer = project["active_layer"]
-        self.layer_choice.current(self.layer)
+        self.refresh_layer_choices()
         self.dirty = False
         self.build_page()
         self.status.set("Projekt geladen")
@@ -367,6 +432,7 @@ class App:
             buttons.grid_columnconfigure(i % 3, weight=1)
         right = self.card(area)
         right.grid(row=0, column=1, sticky="nsew")
+        self.build_assignment_toolbar(right)
         self.upload_button = ttk.Button(right, text="Aktuellen Layer speichern",
                                         command=self.upload_lighting,
                                         state="disabled" if self.usb_busy else "normal")
@@ -717,6 +783,8 @@ class App:
 
     def start_upload(self, title, *, assignments=False, layer=None):
         self.usb_busy = True
+        self.upload_project=self.project
+        self.upload_manifest=([{"id":l["id"],"name":l["name"]} for l in self.project["layers"]] if assignments else None)
         self.upload_title = title
         self.live_status.set("Live-Vorschau pausiert während der Übertragung")
         self.status.set(f"{title} wird übertragen …")
@@ -727,6 +795,8 @@ class App:
     def update_live_inputs(self, info, now):
         self.device_status.set(f"{info.status}\n{info.detail}" if info.detail else info.status)
         inputs = info.inputs
+        self.slider_inputs=inputs
+        if self.slider_dialog is not None and self.slider_dialog.winfo_exists():self.slider_dialog.observe(inputs)
         if inputs is None:
             self.held_keys = 0
             self.pad_layer = None
@@ -734,10 +804,9 @@ class App:
             self.live_status.set(info.status)
             return
         self.held_keys = inputs.held
-        self.key_flash_until = {key: end for key, end in self.key_flash_until.items() if end > now}
-        for index, key in enumerate(LIVE_KEYS):
-            if inputs.pressed & (1 << index):
-                self.key_flash_until[key] = now + .16
+        # A latched press may already be released by the time USB reports it.
+        # Only the held mask is physical live feedback; selection is independent.
+        self.key_flash_until.clear()
         triggers = inputs.triggers
         if self.pad_layer is not None and inputs.layer != self.pad_layer:
             triggers |= 1 << (len(TRIGGERS) - 1)
@@ -758,6 +827,18 @@ class App:
             self.live_status.set(f"Tastenfeedback aktiv · Pad-Layer {inputs.layer}")
 
     def animate(self):
+        if self.firmware_future is not None and self.firmware_future.done():
+            future,self.firmware_future=self.firmware_future,None
+            try:
+                backup=future.result()
+                self.status.set('Firmware-Build fertig – noch nicht geflasht.')
+                self.firmware_status.set('Build fertig: build/OmniPad.uf2 – noch nicht geflasht.')
+                messagebox.showinfo('Firmware gebaut',f'UF2 erstellt: {ROOT / "build/OmniPad.uf2"}\n'
+                                   f'Sicherung: {backup}\nDas Pad wurde nicht geflasht.',parent=self.root)
+            except Exception as error:
+                self.status.set('Firmware-Build fehlgeschlagen.')
+                self.firmware_status.set('Build fehlgeschlagen – bisherige Vorgabe wiederhergestellt.')
+                messagebox.showerror('Firmware-Build',str(error),parent=self.root)
         now = time.monotonic() - self.started
         if self.usb_future is not None and self.usb_future.done():
             future, self.usb_future = self.usb_future, None
@@ -785,6 +866,9 @@ class App:
                     self.upload_button.configure(state="normal")
                 try:
                     self.status.set(future.result())
+                    if self.upload_manifest is not None and self.project is self.upload_project:
+                        self.project["device_layers"]=self.upload_manifest
+                        self.dirty=True
                 except InternalMacroCapacityError as exc:
                     self.status.set(str(exc))
                     self.migrate_sd_library(reason=str(exc))
@@ -803,10 +887,9 @@ class App:
         self.animation_tick = self.root.after(40, self.animate)
 
     def update_key_highlights(self, now):
-        for index, key in enumerate(LIVE_KEYS):
-            button = self.key_buttons[key]
-            pressed = self.held_keys & (1 << index) or self.key_flash_until.get(key, 0) > now
-            background = KEY_FLASH if pressed else ACCENT if self.selected_key == key else CARD
+        for key,button in self.key_buttons.items():
+            pressed = key in LIVE_KEYS and self.held_keys & (1 << LIVE_KEYS.index(key))
+            background = KEY_FLASH if pressed else ACCENT if key in self.selected_keys else CARD
             if button.cget("bg") != background:
                 button.configure(bg=background, fg=TEXT if background == CARD else BG,
                                  activebackground=background,
@@ -821,8 +904,8 @@ class App:
         left = self.card(content)
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
         self.frame_header(left, "App-Belegungen",
-                          "Die Originalfirmware bleibt schreibgeschützt. Gesperrte "
-                          "Systemgesten sind auf dem Pad fest hinterlegt.")
+                          "Alle Tasten und Layer sind im App-Profil bearbeitbar. "
+                          "Layer verwalten findest du neben der Layerauswahl.")
         tk.Label(left, textvariable=self.live_status, bg=PANEL, fg=ACCENT,
                  anchor="w").pack(fill="x")
         self.key_buttons = {}
@@ -857,6 +940,7 @@ class App:
             extra.grid_columnconfigure(index % 3, weight=1)
         right = self.card(content)
         right.grid(row=0, column=1, sticky="nsew")
+        self.build_assignment_toolbar(right)
         self.upload_button = ttk.Button(
             right, text="Belegung speichern & aktivieren", command=self.upload_keys,
             state="disabled" if self.usb_busy else "normal")
@@ -864,8 +948,139 @@ class App:
         self.key_scroll = ScrollFrame(right)
         self.key_scroll.pack(fill="both", expand=True)
         self.key_panel = self.key_scroll.body
+        for name,button in self.key_buttons.items():
+            button.bind('<Button-1>',lambda e,k=name:self.key_selection_event(e,k))
+            button.bind('<ButtonRelease-1>',lambda e:'break')
+            button.bind('<Control-c>',lambda e:self.copy_selected())
+            button.bind('<Control-v>',lambda e:self.paste_selected())
+            button.bind('<Delete>',lambda e:self.clear_selected_keys())
+            button.bind('<Button-3>',lambda e,k=name:self.show_key_context_menu(e,k))
         self.update_key_panel()
         self.update_key_highlights(time.monotonic() - self.started)
+
+    def build_assignment_toolbar(self,parent):
+        ttk.Checkbutton(parent,text='Mehrfachauswahl (auch Strg/Umschalt + Klick)',variable=self.multi_select).pack(anchor='w')
+        row=ttk.Frame(parent);row.pack(fill='x',pady=5)
+        ttk.Button(row,text='Auswahl kopieren',command=self.copy_selected).pack(side='left')
+        ttk.Button(row,text='Einfügen',command=self.paste_selected).pack(side='left',padx=6)
+        ttk.Label(parent,textvariable=self.selection_status).pack(anchor='w',pady=(0,6))
+        row=ttk.Frame(parent);row.pack(fill='x',pady=(0,6))
+        row.columnconfigure(0,weight=1);row.columnconfigure(1,weight=1)
+        ttk.Button(row,text='Ausgewählte leeren',command=self.clear_selected_keys).grid(row=0,column=0,sticky='ew',padx=(0,3))
+        ttk.Button(row,text='Layer leeren',command=self.clear_current_layer).grid(row=0,column=1,sticky='ew',padx=(3,0))
+        self.undo_clear_button=ttk.Button(row,text='Leeren rückgängig',command=self.undo_clear)
+        self.undo_clear_button.grid(row=1,column=0,columnspan=2,sticky='ew',pady=(4,0))
+        self.update_clear_undo_button()
+
+    def available_clear_history(self):
+        self.clear_history=[item for item in self.clear_history if item['project'] is self.project]
+        return bool(self.clear_history)
+
+    def update_clear_undo_button(self):
+        button=getattr(self,'undo_clear_button',None)
+        if button is not None and button.winfo_exists():
+            button.configure(state='normal' if self.available_clear_history() else 'disabled')
+
+    def new_assignment_menu(self):
+        if self.assignment_menu is not None:self.assignment_menu.destroy()
+        self.assignment_menu=tk.Menu(self.root,tearoff=False)
+        return self.assignment_menu
+
+    def show_key_context_menu(self,event,key):
+        event.widget.focus_set()
+        if key not in self.selected_keys:self.select_key(key)
+        menu=self.new_assignment_menu()
+        menu.add_command(label='Taste leeren',command=lambda:self.clear_bindings(False,{key}))
+        if len(self.selected_keys)>1:menu.add_command(label='Ausgewählte Tasten leeren',command=self.clear_selected_keys)
+        menu.add_command(label='Aktuellen Layer leeren',command=self.clear_current_layer)
+        menu.add_separator()
+        menu.add_command(label='Belegungen kopieren',command=self.copy_selected)
+        menu.add_command(label='Einfügen',command=self.paste_selected,state='normal' if self.assignment_clipboard else 'disabled')
+        menu.add_separator()
+        menu.add_command(label='Leeren rückgängig',command=self.undo_clear,state='normal' if self.available_clear_history() else 'disabled')
+        try:menu.tk_popup(event.x_root,event.y_root)
+        finally:menu.grab_release()
+        return 'break'
+
+    def show_layer_context_menu(self,event):
+        menu=self.new_assignment_menu()
+        menu.add_command(label='Aktuellen Layer leeren',command=self.clear_current_layer)
+        menu.add_command(label='Leeren rückgängig',command=self.undo_clear,state='normal' if self.available_clear_history() else 'disabled')
+        try:menu.tk_popup(event.x_root,event.y_root)
+        finally:menu.grab_release()
+        return 'break'
+
+    def refresh_cleared_assignments(self):
+        self.selected_gesture=GESTURES[0]
+        self.mark_changed()
+        if self.view=='Belegung':
+            self.refresh_key_captions();self.update_key_panel();self.update_clear_undo_button()
+
+    def clear_selected_keys(self):
+        self.clear_bindings(False)
+        return 'break'
+
+    def clear_current_layer(self):
+        self.clear_bindings(True)
+        return 'break'
+
+    def clear_bindings(self,whole_layer,keys=None):
+        layer=self.project['layers'][self.layer]
+        if whole_layer and not messagebox.askyesno('Layer leeren',
+                f'Alle Tasten-, Encoder- und Reglerbelegungen im Layer „{layer["name"]}“ leeren?\n'
+                'Name und Licht bleiben erhalten. Leeren rückgängig stellt die Belegungen wieder her.',parent=self.root):return
+        before=copy.deepcopy(layer)
+        try:
+            if whole_layer:clear_layers(self.project,[self.layer]);count=len(INPUTS)
+            else:count=clear_assignments(self.project,self.layer,self.selected_keys if keys is None else keys)
+        except ValueError as error:
+            messagebox.showerror('Belegungen leeren',str(error),parent=self.root);return
+        changes=assignment_changes(before,layer)
+        if changes:
+            self.available_clear_history()
+            self.clear_history.append({'project':self.project,'layer':layer['id'],'changes':changes})
+            self.clear_history=self.clear_history[-20:]
+            self.refresh_cleared_assignments()
+        self.status.set((f'Layer „{layer["name"]}“ geleert.' if whole_layer else f'{count} Eingaben geleert.') if changes else 'Die Belegungen sind bereits leer.')
+
+    def undo_clear(self):
+        if not self.available_clear_history():return
+        item=self.clear_history[-1]
+        index=next((i for i,layer in enumerate(self.project['layers']) if layer['id']==item['layer']),None)
+        if index is None:
+            self.clear_history.pop();self.update_clear_undo_button()
+            messagebox.showinfo('Leeren rückgängig','Der betroffene Layer wurde inzwischen gelöscht.',parent=self.root);return
+        candidate=copy.deepcopy(self.project)
+        try:
+            from model import validate
+            undo_assignment_changes(candidate['layers'][index],item['changes'])
+            validate(candidate)
+        except ValueError as error:
+            messagebox.showinfo('Leeren rückgängig',str(error),parent=self.root);return
+        undo_assignment_changes(self.project['layers'][index],item['changes'])
+        self.clear_history.pop();self.layer=index;self.project['active_layer']=index
+        self.refresh_layer_choices();self.refresh_cleared_assignments()
+        self.status.set('Leeren rückgängig gemacht.')
+
+    def key_selection_event(self,event,key):
+        event.widget.focus_set()
+        self.select_key(key,add=bool(event.state&4) or self.multi_select.get(),extend=bool(event.state&1))
+        return 'break'
+
+    def copy_selected(self):
+        try:
+            self.assignment_clipboard=copy_assignments(self.project,self.layer,self.selected_keys)
+            self.status.set(f'{len(self.assignment_clipboard)} Belegungen kopiert. Ziel-Layer und Tasten auswählen, dann Einfügen.')
+        except ValueError as error:messagebox.showerror('Belegungen kopieren',str(error),parent=self.root)
+        return 'break'
+
+    def paste_selected(self):
+        try:
+            count=paste_assignments(self.project,self.layer,self.selected_keys,self.assignment_clipboard)
+            self.mark_changed();self.refresh_key_captions();self.update_key_panel()
+            self.status.set(f'{count} Belegungen eingefügt (Reihenfolge K1–K10, Encoder, Regler, K0).')
+        except ValueError as error:messagebox.showerror('Belegungen einfügen',str(error),parent=self.root)
+        return 'break'
 
     def key_caption(self, key):
         mode, rows = key_display_state(self.project, self.layer, key)
@@ -885,7 +1100,16 @@ class App:
         for key, button in self.key_buttons.items():
             button.configure(text=self.key_caption(key))
 
-    def select_key(self, key):
+    def select_key(self, key, *, add=False,extend=False):
+        if extend:
+            a,b=sorted((INPUTS.index(self.selected_key),INPUTS.index(key)))
+            self.selected_keys.update(INPUTS[a:b+1])
+        elif add:
+            if key in self.selected_keys and len(self.selected_keys)>1:self.selected_keys.remove(key)
+            else:self.selected_keys.add(key)
+        else:self.selected_keys={key}
+        if key not in self.selected_keys:key=next(k for k in INPUTS if k in self.selected_keys)
+        self.selection_status.set(f'{len(self.selected_keys)} Eingaben ausgewählt · Bearbeitung: {key}')
         self.selected_key = key
         self.selected_gesture = GESTURES[0]
         self.update_key_panel()
@@ -897,6 +1121,9 @@ class App:
             child.destroy()
         key = self.selected_key
         self.frame_header(body, key)
+        if key in SLIDER_ACTIONS:
+            ttk.Button(body,text='Regler kalibrieren …',command=self.calibrate_slider).pack(fill='x',pady=3)
+            ttk.Button(body,text='Lautstärke (voller Bereich) belegen',command=self.slider_volume_binding).pack(fill='x',pady=3)
         display_mode, display_rows = key_display_state(self.project, self.layer, key)
         fixed = fixed_key_code(self.layer, key)
         if fixed and display_mode == "Tap Dance" and self.selected_gesture == GESTURES[0]:
@@ -920,7 +1147,7 @@ class App:
         self.key_scroll.bind_contents()
         if key in KEY_NAMES:
             index = int(key[1:]) - 1
-            source = display_rows[0][1] if fixed else LAYER_DATA["layers"][self.layer]["keys"][index]["tap"]
+            source = display_rows[0][1] if fixed else layer_spec(self.project,self.layer)["keys"][index]["tap"]
             self.text(body, f"Werkseinstellung: {source}",
                       color=MUTED, wrap=320).pack(anchor="w", pady=(8, 15))
             if fixed:
@@ -952,17 +1179,22 @@ class App:
         if current == LEGACY_EMPTY:
             current = (DEFAULT_ACTION if dict(display_rows).get(self.selected_gesture, NO_ACTION) != NO_ACTION
                        else NO_ACTION)
-        self.action_options = {name: name for name in BUILTINS}
+        layer_options={"Zur letzten Layer":"Zur letzten Layer",**{"Layer: "+l["name"]:"Layer: "+l["id"] for l in self.project["layers"]}}
+        momentary_options={"Momentary Layer: "+l["name"]:"Momentary Layer: "+l["id"] for l in self.project["layers"]}
+        self.action_options={name:name for name in project_actions(self.project["layers"])
+                             if not name.startswith(("Layer: ","Momentary Layer: "))}
+        self.action_options.update(layer_options)
+        self.action_options.update(momentary_options)
         categories = {"Tasten": (*LETTERS, *NUMBERS, *FUNCTIONS, *NAVIGATION),
-                      "Medien": tuple(MEDIA), "Shortcuts": tuple(SHORTCUTS), "Maus": tuple(MOUSE),
-                      "Layerwechsel": tuple(LAYER_ACTIONS), "System": tuple(SYSTEM_ACTIONS), "Makros": [], "Text-Snippets": []}
+                      "Weitere Werkbelegungen":tuple(FACTORY_ACTIONS), "Medien": tuple(MEDIA), "Shortcuts": tuple(SHORTCUTS), "Maus": tuple(MOUSE),
+                      "Layerwechsel": tuple(layer_options), "System": tuple(SYSTEM_ACTIONS), "Makros": [], "Text-Snippets": [], "Öffnen": [], "Erweiterte Makros": []}
         if momentary_allowed(key, mode, self.selected_gesture, fixed):
-            categories["Momentary Layer"] = tuple(MOMENTARY_ACTIONS)
+            categories["Momentary Layer"] = tuple(momentary_options)
             self.text(body, "Momentary Layer: Ziel-Layer nur solange die Taste gehalten wird. "
                       "Loslassen kehrt zum vorherigen Layer zurück.",
                       color=MUTED, size=9, wrap=315).pack(anchor="w", pady=(4, 8))
         for index, entry in enumerate(self.project.get("library", []), 1):
-            category = "Text-Snippets" if entry["kind"] == "text" else "Makros"
+            category = "Erweiterte Makros" if entry.get('workflow') else "Öffnen" if entry.get('launcher') else "Text-Snippets" if entry["kind"] == "text" else "Makros"
             display = f"{index}. {entry['name']}"
             categories[category].append(display)
             self.action_options[display] = LIBRARY_PREFIX + entry["id"]
@@ -980,7 +1212,38 @@ class App:
         action_category.bind("<<ComboboxSelected>>", filter_choices)
         picker.pack(fill="x")
         picker.bind("<<ComboboxSelected>>", self.write_action)
+        entry=next((e for e in self.project.get('library',[]) if current=='library:'+e['id']),None)
+        if entry:
+            label='Öffnen bearbeiten …' if entry.get('launcher') else 'Ablauf bearbeiten …' if entry.get('workflow') else 'Eintrag bearbeiten …'
+            ttk.Button(body,text=label,command=lambda:self.edit_assigned_entry(entry=entry)).pack(fill='x',pady=(10,3))
+            ttk.Button(body,text='Eigene Kopie für diese Taste bearbeiten …',command=lambda:self.edit_assigned_entry(entry=entry,duplicate=True)).pack(fill='x',pady=3)
+        ttk.Button(body,text='App / URL / Vorlage für diese Taste …',command=lambda:self.edit_assigned_entry(kind='launch')).pack(fill='x',pady=3)
+        ttk.Button(body,text='Erweitertes Makro für diese Taste …',command=lambda:self.edit_assigned_entry(kind='workflow')).pack(fill='x',pady=3)
         self.key_scroll.bind_contents()
+
+    def edit_assigned_entry(self,entry=None,kind=None,duplicate=False):
+        if duplicate:
+            entry=copy.deepcopy(entry);entry['id']=uuid4().hex;entry['name']+=' (Kopie)'
+        context=(self.project,self.project['layers'][self.layer]['id'],self.selected_key,self.selected_gesture)
+        def store(value):
+            if self.project is not context[0]:return False
+            index=next((i for i,l in enumerate(self.project['layers']) if l['id']==context[1]),None)
+            if index is None:return False
+            if self.store_library_entry(value) is False:return False
+            self.layer=index;self.project['active_layer']=index;self.selected_key=context[2];self.selected_gesture=context[3]
+            self.refresh_layer_choices();self.show('Belegung')
+            label=next(label for label,action in self.action_options.items() if action=='library:'+value['id'])
+            self.key_action.set(label);self.write_action();return True
+        self.open_entry_editor(kind or entry['kind'],store,entry)
+
+    def open_entry_editor(self,kind,on_save,entry=None):
+        if kind=='workflow' or entry and entry.get('workflow'):
+            from workflow_editor import WorkflowEditor
+            return WorkflowEditor(self,on_save,entry)
+        if kind=='launch' or entry and entry.get('launcher'):
+            from launch_editor import LaunchEditor
+            return LaunchEditor(self,on_save,entry)
+        return LibraryEditor(self,kind,on_save,entry)
 
     def change_key_mode(self, mode):
         target = self.edit_target()
@@ -1032,6 +1295,9 @@ class App:
             ("Löschen", self.delete_library_entry),
         ):
             ttk.Button(tools, text=text, command=command).pack(side="left", padx=(0, 6))
+        launch_tools=tk.Frame(panel,bg=PANEL);launch_tools.pack(fill='x',pady=(0,8))
+        ttk.Button(launch_tools,text='App, URL oder GIMP-Vorlage anlegen',command=lambda:self.edit_library_entry('launch')).pack(side='left')
+        ttk.Button(launch_tools,text='Erweitertes Makro anlegen',command=lambda:self.edit_library_entry('workflow')).pack(side='left',padx=8)
         storage = tk.Frame(panel, bg=PANEL)
         storage.pack(fill="x", pady=(0, 10))
         ttk.Button(storage, text="Auf SD sichern", command=self.sync_sd_library).pack(side="left", padx=(0, 6))
@@ -1055,7 +1321,7 @@ class App:
         scrollbar.pack(side="right", fill="y")
         for entry in self.project.get("library", []):
             self.library_list.insert("", "end", iid=entry["id"], text=entry["name"],
-                                     values=("Text-Snippet" if entry["kind"] == "text" else "Makro",
+                                     values=("Erweitertes Makro" if entry.get('workflow') else "Öffnen-Aktion" if entry.get('launcher') else "Text-Snippet" if entry["kind"] == "text" else "Makro",
                                              "SD-Karte" if entry.get("storage") == "sd" else "Intern"))
         if self.selected_entry and self.library_list.exists(self.selected_entry):
             self.library_list.selection_set(self.selected_entry)
@@ -1081,7 +1347,12 @@ class App:
         existing = next((item for item in project.get("library", []) if item["id"] == entry["id"]), None)
         if existing is not None and existing != entry:
             entry["id"] = uuid4().hex
-        self.store_library_entry(entry)
+        if entry.get('workflow'):
+            self.open_entry_editor('workflow',self.store_library_entry,entry)
+            self.sd_status.set('Ablauf geöffnet. Layerziele prüfen und mit Übernehmen speichern.')
+            return
+        if self.store_library_entry(entry) is False:
+            self.sd_status.set('Der Eintrag konnte nicht übernommen werden.');return
         self.sd_status.set(f"„{entry['name']}“ ist in der Snippetbibliothek verfügbar.")
 
     def sync_sd_library(self):
@@ -1137,10 +1408,19 @@ class App:
 
     def edit_library_entry(self, kind=None):
         entry = None if kind else self.get_library_entry()
-        if kind or entry:
-            LibraryEditor(self, kind or entry["kind"], self.store_library_entry, entry)
+        if kind or entry:self.open_entry_editor(kind or entry['kind'],self.store_library_entry,entry)
 
     def store_library_entry(self, entry):
+        candidate=copy.deepcopy(self.project)
+        entries=candidate.setdefault('library',[])
+        old=next((i for i,e in enumerate(entries) if e['id']==entry['id']),None)
+        if old is None:entries.append(entry)
+        else:entries[old]=entry
+        try:
+            from model import validate
+            validate(candidate)
+        except ValueError as error:
+            messagebox.showerror('Bibliothekseintrag',str(error),parent=self.root);return False
         entries = self.project.setdefault("library", [])
         for index, old in enumerate(entries):
             if old["id"] == entry["id"]:
@@ -1151,6 +1431,7 @@ class App:
         self.selected_entry = entry["id"]
         self.mark_changed()
         self.build_page()
+        return True
 
     def delete_library_entry(self):
         entry = self.get_library_entry()

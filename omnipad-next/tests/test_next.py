@@ -16,7 +16,7 @@ from renderer import Pulse, render
 
 class ModelTests(unittest.TestCase):
     def test_exact_hardware(self):
-        self.assertEqual(len(LAYER_IDS), 8)
+        self.assertEqual(len(LAYER_IDS), 10)
         self.assertEqual(len(ZONE_LEDS["matrix"]), 30)
         self.assertEqual(len(ZONE_LEDS["frame"]), 43)
         self.assertEqual([len(ZONE_LEDS[z]) for z in
@@ -147,7 +147,7 @@ class GuiTests(unittest.TestCase):
                     editor = App(root)
             root.update()
             self.assertEqual(len(editor.render_items), 73)
-            self.assertEqual(set(editor.nav_buttons), {"Gerät", "LEDs", "Belegung", "Snippets & Makros", "Display"})
+            self.assertEqual(set(editor.nav_buttons), {"Gerät", "LEDs", "Belegung", "Snippets & Makros", "Display", "SD-Karte"})
             editor.reaction_vars["enabled"].set(True)
             editor.reaction_vars["palette"].set("Zwei Farben")
             editor.light_vars["speed"].set(0)
@@ -193,14 +193,20 @@ class GuiTests(unittest.TestCase):
             last_trigger = next(w for w in descendants(reaction.body)
                                 if isinstance(w, tk.ttk.Checkbutton) and w.cget("text") == "Layerwechsel")
             self.assertTrue(last_trigger.winfo_viewable())
+            # On high-DPI desktops the reaction controls require scrolling.
+            # Verify that the final trigger is reachable inside its viewport.
+            reaction.canvas.yview_moveto(1)
+            root.update()
+            # Tk/Windows DPI scaling can leave a few border pixels outside
+            # the reported Canvas viewport although the control is visible.
             self.assertLessEqual(last_trigger.winfo_rooty() + last_trigger.winfo_height(),
-                                 reaction.canvas.winfo_rooty() + reaction.canvas.winfo_height())
+                                 reaction.canvas.winfo_rooty() + reaction.canvas.winfo_height() + 4)
             self.assertFalse(editor.project["layers"][1]["led_overrides"])
 
             editor.show("Belegung")
             editor.update_live_inputs(DeviceInfo("Verbunden", inputs=LiveInputs(4, 2, 1, 1, True)), 1)
             editor.update_key_highlights(1)
-            self.assertEqual(editor.key_buttons["K2"].cget("bg"), KEY_FLASH)
+            self.assertEqual(editor.key_buttons["K2"].cget("bg"), CARD)  # Latched press was already released.
             self.assertEqual(editor.key_buttons["K3"].cget("bg"), KEY_FLASH)
             editor.update_key_highlights(1.2)
             self.assertEqual(editor.key_buttons["K2"].cget("bg"), CARD)
@@ -222,7 +228,9 @@ class GuiTests(unittest.TestCase):
             editor.write_action()
             self.assertEqual(editor.edit_target()["actions"]["K1"]["3×"], "library:" + snippet["id"])
             editor.select_key("K0")
-            self.assertNotIn("K0", editor.project["layers"][1]["actions"])
+            # K0 is now an editable key; only its protected firmware gesture remains.
+            self.assertIn("K0", editor.project["layers"][1]["actions"])
+            self.assertEqual(editor.selected_key, "K0")
             editor.show("Display")
             style = tk.ttk.Style(root)
             for state in (("readonly",), ("readonly", "focus")):
