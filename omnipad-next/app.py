@@ -100,6 +100,10 @@ class App:
         self.assignment_clipboard=[]
         self.clear_history=[]
         self.assignment_menu=None
+        self.direct_capture=None
+        self.direct_capture_poll=None
+        self.direct_capture_widget=None
+        self.direct_chord=None
         self.multi_select=tk.BooleanVar(value=False)
         self.selection_status=tk.StringVar(value='1 Taste ausgewählt')
         self.selected_key = "K1"
@@ -234,6 +238,7 @@ class App:
                 return
             if choice and not self.save():
                 return
+        self.stop_direct_capture()
         self.root.after_cancel(self.animation_tick)
         if self.slider_dialog is not None:self.slider_dialog.destroy()
         self.usb_worker.submit(self.usb.close)
@@ -261,6 +266,7 @@ class App:
         self.build_page()
 
     def build_page(self):
+        self.stop_direct_capture()
         self._loading = True
         try:
             for w in self.content.winfo_children():
@@ -951,12 +957,70 @@ class App:
         for name,button in self.key_buttons.items():
             button.bind('<Button-1>',lambda e,k=name:self.key_selection_event(e,k))
             button.bind('<ButtonRelease-1>',lambda e:'break')
+            button.bind('<FocusOut>',self.disarm_direct_capture)
             button.bind('<Control-c>',lambda e:self.copy_selected())
             button.bind('<Control-v>',lambda e:self.paste_selected())
             button.bind('<Delete>',lambda e:self.clear_selected_keys())
             button.bind('<Button-3>',lambda e,k=name:self.show_key_context_menu(e,k))
         self.update_key_panel()
         self.update_key_highlights(time.monotonic() - self.started)
+
+    def stop_direct_capture(self):
+        self.disarm_direct_capture()
+        if self.direct_capture_poll is not None:
+            self.root.after_cancel(self.direct_capture_poll)
+            self.direct_capture_poll=None
+        if self.direct_capture is not None:
+            self.direct_capture.close()
+            self.direct_capture=None
+
+    def disarm_direct_capture(self,event=None):
+        if event is not None and event.widget is not self.direct_capture_widget:return
+        if self.direct_capture is not None:
+            self.direct_capture.focused=False
+            self.direct_capture.drain()
+        if self.direct_chord is not None:self.direct_chord.reset()
+        self.direct_capture_widget=None
+
+    def arm_direct_capture(self):
+        self.disarm_direct_capture()
+        if self.view!="Belegung" or len(self.selected_keys)!=1:return
+        if locked_key(self.layer,self.selected_key,self.selected_gesture):return
+        button=self.key_buttons.get(self.selected_key)
+        if button is None:return
+        button.focus_set()
+        from direct_capture import ChordCapture
+        from windows_key_capture import WindowsKeyCapture,window_handle
+        if self.direct_capture is None:
+            try:self.direct_capture=WindowsKeyCapture(window_handle(self.root)).install()
+            except OSError as error:
+                self.status.set(f"Tastatur-Direkteingabe nicht verfuegbar: {error}")
+                return
+        self.direct_chord=ChordCapture()
+        self.direct_capture_widget=button
+        self.direct_capture.focused=True
+        self.status.set(f"{self.selected_key} / {self.selected_gesture}: Taste oder Shortcut druecken.")
+        if self.direct_capture_poll is None:
+            self.direct_capture_poll=self.root.after(12,self.poll_direct_capture)
+
+    def poll_direct_capture(self):
+        self.direct_capture_poll=None
+        native=self.direct_capture
+        if native is None:return
+        widget=self.direct_capture_widget
+        if widget is None or self.root.focus_get() is not widget:
+            self.disarm_direct_capture()
+        else:
+            for pressed,code,identity,_ in native.drain():
+                try:
+                    if pressed is None:raise ValueError(code)
+                    action=self.direct_chord.feed(pressed,code,identity)
+                    if action is not None:
+                        self.apply_assignment_action(action)
+                        self.status.set(f"{self.selected_key} / {self.selected_gesture}: {action} zugewiesen.")
+                except ValueError as error:
+                    self.direct_chord.reset();self.status.set(str(error))
+        self.direct_capture_poll=self.root.after(12,self.poll_direct_capture)
 
     def build_assignment_toolbar(self,parent):
         ttk.Checkbutton(parent,text='Mehrfachauswahl (auch Strg/Umschalt + Klick)',variable=self.multi_select).pack(anchor='w')
@@ -1065,6 +1129,7 @@ class App:
     def key_selection_event(self,event,key):
         event.widget.focus_set()
         self.select_key(key,add=bool(event.state&4) or self.multi_select.get(),extend=bool(event.state&1))
+        self.arm_direct_capture()
         return 'break'
 
     def copy_selected(self):
@@ -1121,6 +1186,9 @@ class App:
             child.destroy()
         key = self.selected_key
         self.frame_header(body, key)
+        self.text(body,"Taste anklicken, dann PC-Taste oder Kombination druecken. "
+                       "Bei Tap Dance zuerst die Geste waehlen. Kopieren/Einfuegen der Belegungen ueber die Toolbar.",
+                  color=MUTED,size=9,wrap=315).pack(anchor="w",pady=(0,8))
         if key in SLIDER_ACTIONS:
             ttk.Button(body,text='Regler kalibrieren …',command=self.calibrate_slider).pack(fill='x',pady=3)
             ttk.Button(body,text='Lautstärke (voller Bereich) belegen',command=self.slider_volume_binding).pack(fill='x',pady=3)
@@ -1186,6 +1254,7 @@ class App:
         self.action_options.update(layer_options)
         self.action_options.update(momentary_options)
         categories = {"Tasten": (*LETTERS, *NUMBERS, *FUNCTIONS, *NAVIGATION),
+                      "Tastatur-Direkteingabe":tuple(n for n in self.action_options if n.startswith("Tastatur: ")),
                       "Weitere Werkbelegungen":tuple(FACTORY_ACTIONS), "Medien": tuple(MEDIA), "Shortcuts": tuple(SHORTCUTS), "Maus": tuple(MOUSE),
                       "Layerwechsel": tuple(layer_options), "System": tuple(SYSTEM_ACTIONS), "Makros": [], "Text-Snippets": [], "Öffnen": [], "Erweiterte Makros": []}
         if momentary_allowed(key, mode, self.selected_gesture, fixed):
@@ -1262,8 +1331,12 @@ class App:
     def select_gesture(self, gesture):
         self.selected_gesture = gesture
         self.update_key_panel()
+        self.arm_direct_capture()
 
     def write_action(self, _event=None):
+        self.apply_assignment_action(self.action_options[self.key_action.get()])
+
+    def apply_assignment_action(self, action):
         key = self.selected_key
         if locked_key(self.layer, key, self.selected_gesture):
             return
@@ -1275,7 +1348,7 @@ class App:
             for gesture, label in rows:
                 if label != NO_ACTION:
                     slots[gesture] = DEFAULT_ACTION
-        slots[self.selected_gesture] = self.action_options[self.key_action.get()]
+        slots[self.selected_gesture] = action
         self.mark_changed()
         self.refresh_key_captions()
         self.update_key_panel()

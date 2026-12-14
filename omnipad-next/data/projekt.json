@@ -1,6 +1,6 @@
 {
   "schema": "omnipad-next-v1",
-  "active_layer": 0,
+  "active_layer": 8,
   "layers": [
     {
       "id": "DEFAULT",
@@ -174,7 +174,7 @@
           "2×": "Keine Aktion",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
-          "Halten": "Layer: DEFAULT"
+          "Halten": "Layer: SHORTCUT"
         },
         "K2": {
           "1×": "Enter",
@@ -202,7 +202,7 @@
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
+          "Halten": "Momentary Layer: SHORTCUT"
         },
         "K6": {
           "1×": "Browser zurück",
@@ -237,7 +237,7 @@
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Keine Aktion"
+          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
         },
         "Encoder links": {
           "1×": "Unbelegt"
@@ -246,7 +246,11 @@
           "1×": "Unbelegt"
         },
         "Encoder kurz": {
-          "1×": "Unbelegt"
+          "1×": "Zur letzten Layer",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
         },
         "Regler": {
           "1×": "Unbelegt"
@@ -274,12 +278,14 @@
         "K4": "Tap Dance",
         "K3": "Tap Dance",
         "K8": "Tap Dance",
-        "K6": "Tap Dance"
+        "K6": "Tap Dance",
+        "Encoder kurz": "Direkt"
       },
       "key_terms": {
         "K7": 180,
         "K10": 240,
-        "K5": 180
+        "K5": 180,
+        "Encoder kurz": 180
       }
     },
     {
@@ -472,7 +478,7 @@
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
+          "Halten": "Keine Aktion"
         },
         "K6": {
           "1×": "Fenster wechseln: zurück",
@@ -503,11 +509,11 @@
           "Halten": "Unbelegt"
         },
         "K10": {
-          "1×": "Werkseinstellung",
+          "1×": "Keine Aktion",
           "2×": "Keine Aktion",
-          "3×": "Unbelegt",
-          "4×": "Unbelegt",
-          "Halten": "Keine Aktion"
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
         },
         "Encoder links": {
           "1×": "Unbelegt"
@@ -516,7 +522,11 @@
           "1×": "Unbelegt"
         },
         "Encoder kurz": {
-          "1×": "Unbelegt"
+          "1×": "Zur letzten Layer",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
         },
         "Regler": {
           "1×": "Unbelegt"
@@ -542,12 +552,15 @@
         "K3": "Direkt",
         "K6": "Tap Dance",
         "K9": "Direkt",
-        "K0": "Tap Dance"
+        "K0": "Tap Dance",
+        "Encoder kurz": "Direkt"
       },
       "key_terms": {
         "K8": 180,
         "K6": 180,
-        "K5": 180
+        "K5": 180,
+        "K10": 180,
+        "Encoder kurz": 180
       }
     },
     {
@@ -708,25 +721,25 @@
       "led_overrides": {},
       "actions": {
         "K1": {
-          "1×": "Keine Aktion",
+          "1×": "Zurück",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
           "Halten": "Keine Aktion"
         },
         "K2": {
+          "1×": "Kopieren",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Einfügen"
+        },
+        "K3": {
           "1×": "Keine Aktion",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
           "Halten": "Keine Aktion"
-        },
-        "K3": {
-          "1×": "Leertaste",
-          "2×": "Enter",
-          "3×": "Keine Aktion",
-          "4×": "Keine Aktion",
-          "Halten": "Tab"
         },
         "K4": {
           "1×": "Zurück",
@@ -736,18 +749,18 @@
           "Halten": "Zurück"
         },
         "K5": {
+          "1×": "Enter",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K6": {
           "1×": "Keine Aktion",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
-        },
-        "K6": {
-          "1×": "Entfernen",
-          "2×": "library:4bbad0ef8e164b4fae2e7d9be0bc7449",
-          "3×": "Keine Aktion",
-          "4×": "Keine Aktion",
-          "Halten": "Entfernen"
+          "Halten": "Keine Aktion"
         },
         "K7": {
           "1×": "Keine Aktion",
@@ -764,18 +777,18 @@
           "Halten": "Keine Aktion"
         },
         "K9": {
-          "1×": "Keine Aktion",
-          "2×": "Keine Aktion",
+          "1×": "Leertaste",
+          "2×": "Enter",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Keine Aktion"
+          "Halten": "Tab"
         },
         "K10": {
           "1×": "Keine Aktion",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Keine Aktion"
+          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
         },
         "Encoder kurz": {
           "1×": "Linksklick",
@@ -792,10 +805,10 @@
           "Halten": "Keine Aktion"
         },
         "Encoder links": {
-          "1×": "Keine Aktion"
+          "1×": "library:ae97121f15234f959ec5efe87ec9afa4"
         },
         "Encoder rechts": {
-          "1×": "Keine Aktion"
+          "1×": "library:09afbbb308d9400ea3b2d8f5a052e59a"
         },
         "Regler runter": {
           "1×": "Keine Aktion"
@@ -809,23 +822,23 @@
       },
       "key_modes": {
         "K1": "Direkt",
-        "K2": "Direkt",
-        "K3": "Tap Dance",
+        "K2": "Tap Dance",
+        "K3": "Direkt",
         "K4": "Tap Dance",
-        "K5": "Tap Dance",
-        "K6": "Tap Dance",
+        "K5": "Direkt",
+        "K6": "Direkt",
         "K7": "Direkt",
         "K8": "Direkt",
-        "K9": "Direkt",
+        "K9": "Tap Dance",
         "K10": "Tap Dance",
         "Encoder kurz": "Tap Dance",
         "K0": "Tap Dance"
       },
       "key_terms": {
-        "K3": 180,
-        "K4": 180,
-        "K6": 180,
-        "K5": 180
+        "K10": 180,
+        "K9": 180,
+        "K2": 180,
+        "K4": 180
       }
     },
     {
@@ -990,42 +1003,42 @@
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "library:f49139433eb8447190ef2034b1318814"
+          "Halten": "Keine Aktion"
         },
         "K2": {
           "1×": "library:3ae07d9ea191482096128935a0367fbf",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "library:48a62644f56c41dbb4f77212091e1249"
+          "Halten": "Keine Aktion"
         },
         "K3": {
-          "1×": "Screenshot",
-          "2×": "Keine Aktion",
-          "3×": "Keine Aktion",
-          "4×": "Keine Aktion",
-          "Halten": "library:38ca21b36af34e52a0d555d8a51bc4de"
-        },
-        "K4": {
           "1×": "Zwischenablageverlauf",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
           "Halten": "Keine Aktion"
         },
-        "K5": {
-          "1×": "Keine Aktion",
-          "2×": "Keine Aktion",
-          "3×": "Keine Aktion",
-          "4×": "Keine Aktion",
-          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
-        },
-        "K6": {
-          "1×": "Keine Aktion",
+        "K4": {
+          "1×": "Screenshot",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
           "Halten": "Keine Aktion"
+        },
+        "K5": {
+          "1×": "library:f49139433eb8447190ef2034b1318814",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "library:f49139433eb8447190ef2034b1318814"
+        },
+        "K6": {
+          "1×": "library:48a62644f56c41dbb4f77212091e1249",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "library:38ca21b36af34e52a0d555d8a51bc4de"
         },
         "K7": {
           "1×": "Keine Aktion",
@@ -1049,14 +1062,14 @@
           "Halten": "library:5adf1318c803482b9d52c003f01f7c3d"
         },
         "K10": {
-          "1×": "Keine Aktion",
+          "1×": "Rechner",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Keine Aktion"
+          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
         },
         "Encoder kurz": {
-          "1×": "Keine Aktion",
+          "1×": "Zur letzten Layer",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
@@ -1070,10 +1083,10 @@
           "Halten": "Keine Aktion"
         },
         "Encoder links": {
-          "1×": "Keine Aktion"
+          "1×": "Layer: DEFAULT"
         },
         "Encoder rechts": {
-          "1×": "Keine Aktion"
+          "1×": "Layer: NAV"
         },
         "Regler runter": {
           "1×": "Zoom verkleinern"
@@ -1088,10 +1101,10 @@
       "key_modes": {
         "K1": "Tap Dance",
         "K2": "Tap Dance",
-        "K3": "Tap Dance",
-        "K4": "Tap Dance",
-        "K5": "Tap Dance",
-        "K6": "Direkt",
+        "K3": "Direkt",
+        "K4": "Direkt",
+        "K5": "Direkt",
+        "K6": "Tap Dance",
         "K7": "Direkt",
         "K8": "Direkt",
         "K9": "Tap Dance",
@@ -1100,7 +1113,10 @@
         "K0": "Direkt"
       },
       "key_terms": {
-        "K5": 180
+        "K5": 180,
+        "K10": 180,
+        "K6": 180,
+        "K3": 180
       }
     },
     {
@@ -1293,7 +1309,7 @@
           "2×": "Unbelegt",
           "3×": "Unbelegt",
           "4×": "Unbelegt",
-          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
+          "Halten": "Keine Aktion"
         },
         "K6": {
           "1×": "Unbelegt",
@@ -1328,7 +1344,7 @@
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Keine Aktion"
+          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
         },
         "Encoder links": {
           "1×": "Unbelegt"
@@ -1337,7 +1353,11 @@
           "1×": "Unbelegt"
         },
         "Encoder kurz": {
-          "1×": "Unbelegt"
+          "1×": "Zur letzten Layer",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
         },
         "Regler": {
           "1×": "Unbelegt"
@@ -1355,12 +1375,16 @@
       "key_modes": {
         "K7": "Tap Dance",
         "K9": "Tap Dance",
-        "K10": "Direkt",
+        "K10": "Tap Dance",
         "K5": "Tap Dance",
         "K1": "Tap Dance",
-        "K0": "Tap Dance"
+        "K0": "Tap Dance",
+        "Encoder kurz": "Direkt"
       },
-      "key_terms": {}
+      "key_terms": {
+        "K10": 180,
+        "Encoder kurz": 180
+      }
     },
     {
       "id": "NUMBERS",
@@ -1555,14 +1579,14 @@
       "led_overrides": {},
       "actions": {
         "K1": {
-          "1×": "S",
+          "1×": "F",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
           "Halten": "Keine Aktion"
         },
         "K2": {
-          "1×": "G",
+          "1×": "B",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
@@ -1590,7 +1614,7 @@
           "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
         },
         "K6": {
-          "1×": "T",
+          "1×": "G",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
@@ -1618,14 +1642,14 @@
           "Halten": "Keine Aktion"
         },
         "K10": {
-          "1×": "Alt",
+          "1×": "Keine Aktion",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Keine Aktion"
+          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
         },
         "Encoder kurz": {
-          "1×": "Keine Aktion",
+          "1×": "Zur letzten Layer",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
@@ -1659,18 +1683,22 @@
         "K2": "Direkt",
         "K3": "Direkt",
         "K4": "Direkt",
-        "K5": "Tap Dance",
+        "K5": "Direkt",
         "K6": "Direkt",
         "K7": "Direkt",
         "K8": "Direkt",
         "K9": "Direkt",
-        "K10": "Direkt",
+        "K10": "Tap Dance",
         "Encoder kurz": "Direkt",
         "K0": "Tap Dance"
       },
       "wire_names": [
         "NUMBERS"
-      ]
+      ],
+      "key_terms": {
+        "K10": 180,
+        "Encoder kurz": 180
+      }
     },
     {
       "groups": {
@@ -1679,9 +1707,9 @@
           "animation": "Wellenlauf",
           "color_a": "#55A69D",
           "color_b": "#283A53",
-          "color_a_mode": "Farbwechsel",
+          "color_a_mode": "Fest",
           "color_b_mode": "Fest",
-          "color_a_brightness": 10,
+          "color_a_brightness": 100,
           "color_b_brightness": 100,
           "brightness": 48,
           "speed": 30,
@@ -1836,7 +1864,932 @@
         },
         "frame": {
           "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#C28B60",
+          "color_b": "#624C80",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
+          "1×": "T",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K2": {
+          "1×": "Q",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K3": {
+          "1×": "W",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K4": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K5": {
+          "1×": "Strg",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K6": {
+          "1×": "A",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K7": {
+          "1×": "S",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K8": {
+          "1×": "D",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K9": {
+          "1×": "Umschalt",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K10": {
+          "1×": "AltGr",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
+        },
+        "Encoder kurz": {
+          "1×": "Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K0": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder links": {
+          "1×": "Keine Aktion"
+        },
+        "Encoder rechts": {
+          "1×": "Keine Aktion"
+        },
+        "Regler runter": {
+          "1×": "Keine Aktion"
+        },
+        "Regler hoch": {
+          "1×": "Keine Aktion"
+        }
+      },
+      "key_modes": {
+        "K1": "Direkt",
+        "K2": "Direkt",
+        "K3": "Direkt",
+        "K4": "Direkt",
+        "K5": "Direkt",
+        "K6": "Direkt",
+        "K7": "Direkt",
+        "K8": "Direkt",
+        "K9": "Direkt",
+        "K10": "Direkt",
+        "Encoder kurz": "Direkt",
+        "K0": "Direkt"
+      },
+      "template_id": null,
+      "id": "CUSTOM_fbd32d8b0c19437eb69f3a9e1cc367e4",
+      "name": "LETTERS2",
+      "accent": "#55A69D",
+      "key_terms": {
+        "K10": 180,
+        "K9": 180
+      }
+    },
+    {
+      "groups": {
+        "matrix": {
+          "enabled": true,
+          "animation": "Wellenlauf",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck",
+              "Encoder drehen",
+              "Encoder drücken",
+              "Regler bewegen",
+              "Zusatzbutton",
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#C28B60",
+          "color_b": "#624C80",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K2": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K3": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K4": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K5": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K6": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K7": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K8": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K9": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K10": {
+          "1×": "Layer: CUSTOM_81d483d23bca4d21ac33f17d1c525d64",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
+        },
+        "Encoder kurz": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K0": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder links": {
+          "1×": "Keine Aktion"
+        },
+        "Encoder rechts": {
+          "1×": "Keine Aktion"
+        },
+        "Regler runter": {
+          "1×": "Keine Aktion"
+        },
+        "Regler hoch": {
+          "1×": "Keine Aktion"
+        }
+      },
+      "key_modes": {
+        "K1": "Direkt",
+        "K2": "Direkt",
+        "K3": "Direkt",
+        "K4": "Direkt",
+        "K5": "Direkt",
+        "K6": "Direkt",
+        "K7": "Direkt",
+        "K8": "Direkt",
+        "K9": "Direkt",
+        "K10": "Tap Dance",
+        "Encoder kurz": "Direkt",
+        "K0": "Direkt"
+      },
+      "template_id": null,
+      "id": "CUSTOM_d2653fa5160e44959828caebf5ae603b",
+      "name": "NUMERALS",
+      "accent": "#55A69D",
+      "key_terms": {
+        "K10": 180
+      }
+    },
+    {
+      "groups": {
+        "matrix": {
+          "enabled": true,
+          "animation": "Wellenlauf",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Tastendruck",
+              "Encoder drehen",
+              "Encoder drücken",
+              "Regler bewegen",
+              "Zusatzbutton",
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#C28B60",
+          "color_b": "#624C80",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Gesamtreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        }
+      },
+      "led_overrides": {},
+      "actions": {
+        "K1": {
+          "1×": "1",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K2": {
+          "1×": "2",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K3": {
+          "1×": "3",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K4": {
+          "1×": "4",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K5": {
+          "1×": "5",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K6": {
+          "1×": "6",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K7": {
+          "1×": "7",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K8": {
+          "1×": "8",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K9": {
+          "1×": "9",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K10": {
+          "1×": "0",
+          "2×": "Layer: CUSTOM_d2653fa5160e44959828caebf5ae603b",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Momentary Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
+        },
+        "Encoder kurz": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "K0": {
+          "1×": "Keine Aktion",
+          "2×": "Keine Aktion",
+          "3×": "Keine Aktion",
+          "4×": "Keine Aktion",
+          "Halten": "Keine Aktion"
+        },
+        "Encoder links": {
+          "1×": "Keine Aktion"
+        },
+        "Encoder rechts": {
+          "1×": "Keine Aktion"
+        },
+        "Regler runter": {
+          "1×": "Keine Aktion"
+        },
+        "Regler hoch": {
+          "1×": "Keine Aktion"
+        }
+      },
+      "key_modes": {
+        "K1": "Direkt",
+        "K2": "Direkt",
+        "K3": "Direkt",
+        "K4": "Direkt",
+        "K5": "Direkt",
+        "K6": "Direkt",
+        "K7": "Direkt",
+        "K8": "Direkt",
+        "K9": "Direkt",
+        "K10": "Tap Dance",
+        "Encoder kurz": "Direkt",
+        "K0": "Direkt"
+      },
+      "template_id": null,
+      "id": "CUSTOM_81d483d23bca4d21ac33f17d1c525d64",
+      "name": "NUMLOCK+",
+      "accent": "#55A69D"
+    },
+    {
+      "groups": {
+        "matrix": {
+          "enabled": true,
           "animation": "Pingpong",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 73,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "enabled": false,
+            "triggers": [
+              "Tastendruck",
+              "Encoder drehen",
+              "Encoder drücken",
+              "Regler bewegen",
+              "Zusatzbutton",
+              "Layerwechsel"
+            ],
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          }
+        },
+        "keys": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "slider": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "encoder": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "k0": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "display": {
+          "enabled": true,
+          "animation": "Statisch",
+          "color_a": "#55A69D",
+          "color_b": "#283A53",
+          "color_a_mode": "Fest",
+          "color_b_mode": "Fest",
+          "color_a_brightness": 100,
+          "color_b_brightness": 100,
+          "brightness": 48,
+          "speed": 30,
+          "reverse": false,
+          "reactive": {
+            "enabled": false,
+            "triggers": [
+              "Layerwechsel"
+            ],
+            "palette": "Eine Farbe",
+            "scope": "Zonenreaktion",
+            "effect": "Lichtimpuls",
+            "color": "#FFE7A8",
+            "blend": "Überlagern",
+            "duration": 400
+          },
+          "override": false
+        },
+        "frame": {
+          "enabled": true,
+          "animation": "Wellenlauf",
           "color_a": "#C28B60",
           "color_b": "#624C80",
           "color_a_mode": "Farbwechsel",
@@ -1867,10 +2820,10 @@
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Momentary Layer: DEFAULT"
+          "Halten": "Keine Aktion"
         },
         "K2": {
-          "1×": "Layer: NAV",
+          "1×": "Keine Aktion",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
@@ -1881,31 +2834,31 @@
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Momentary Layer: TEXT"
+          "Halten": "Keine Aktion"
         },
         "K4": {
           "1×": "Layer: SHORTCUT",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Momentary Layer: SHORTCUT"
+          "Halten": "Keine Aktion"
         },
         "K5": {
           "1×": "Keine Aktion",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Layer: CUSTOM_8f2e2ef77261470f82234ae132cb65fa"
+          "Halten": "Keine Aktion"
         },
         "K6": {
           "1×": "Layer: NUMBERS",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
-          "Halten": "Momentary Layer: NUMBERS"
+          "Halten": "Keine Aktion"
         },
         "K7": {
-          "1×": "Keine Aktion",
+          "1×": "Layer: SETTINGS",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
@@ -1926,14 +2879,14 @@
           "Halten": "Keine Aktion"
         },
         "K10": {
-          "1×": "Layer: SETTINGS",
+          "1×": "Keine Aktion",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
           "Halten": "Keine Aktion"
         },
         "Encoder kurz": {
-          "1×": "Keine Aktion",
+          "1×": "Zur letzten Layer",
           "2×": "Keine Aktion",
           "3×": "Keine Aktion",
           "4×": "Keine Aktion",
@@ -1964,7 +2917,7 @@
         "K2": "Tap Dance",
         "K3": "Tap Dance",
         "K4": "Tap Dance",
-        "K5": "Tap Dance",
+        "K5": "Direkt",
         "K6": "Tap Dance",
         "K7": "Direkt",
         "K8": "Direkt",
@@ -1979,7 +2932,11 @@
       "accent": "#55A69D",
       "wire_names": [
         "selerctor"
-      ]
+      ],
+      "key_terms": {
+        "K10": 180,
+        "Encoder kurz": 180
+      }
     }
   ],
   "display_templates": {
@@ -4468,6 +5425,98 @@
           40
         ]
       ]
+    },
+    {
+      "id": "ae97121f15234f959ec5efe87ec9afa4",
+      "kind": "macro",
+      "name": "markieren <",
+      "storage": "sd",
+      "steps": [
+        [
+          2,
+          224
+        ],
+        [
+          2,
+          225
+        ],
+        [
+          4,
+          344
+        ],
+        [
+          2,
+          80
+        ],
+        [
+          4,
+          125
+        ],
+        [
+          3,
+          80
+        ],
+        [
+          4,
+          109
+        ],
+        [
+          3,
+          225
+        ],
+        [
+          3,
+          224
+        ]
+      ]
+    },
+    {
+      "id": "09afbbb308d9400ea3b2d8f5a052e59a",
+      "kind": "macro",
+      "name": "markieren>",
+      "storage": "sd",
+      "steps": [
+        [
+          2,
+          224
+        ],
+        [
+          4,
+          31
+        ],
+        [
+          2,
+          225
+        ],
+        [
+          4,
+          406
+        ],
+        [
+          2,
+          79
+        ],
+        [
+          4,
+          141
+        ],
+        [
+          3,
+          79
+        ],
+        [
+          4,
+          94
+        ],
+        [
+          3,
+          224
+        ],
+        [
+          3,
+          225
+        ]
+      ]
     }
   ],
   "layer_schema": 2,
@@ -4496,6 +5545,18 @@
     {
       "id": "NUMBERS",
       "name": "LETTERS"
+    },
+    {
+      "id": "CUSTOM_fbd32d8b0c19437eb69f3a9e1cc367e4",
+      "name": "LETTERS2"
+    },
+    {
+      "id": "CUSTOM_d2653fa5160e44959828caebf5ae603b",
+      "name": "NUMERALS"
+    },
+    {
+      "id": "CUSTOM_81d483d23bca4d21ac33f17d1c525d64",
+      "name": "NUMLOCK+"
     },
     {
       "id": "CUSTOM_8f2e2ef77261470f82234ae132cb65fa",

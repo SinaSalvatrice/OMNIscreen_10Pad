@@ -35,6 +35,12 @@ static void omp_momentary_event(uint8_t owner, uint8_t target, bool pressed) {
     }
 }
 
+// A permanent selection commits the new layer. The physical MO keys still
+// own their releases, but none may restore a layer from before the selection.
+static void omp_momentary_commit(void) {
+    omp_momentary_count = 0;
+}
+
 static void omp_momentary_release_all(void) {
     if (!omp_momentary_count) return;
     const layer_state_t previous = omp_momentary[0].previous;

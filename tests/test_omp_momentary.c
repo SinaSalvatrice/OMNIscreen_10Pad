@@ -248,6 +248,35 @@ int main(void) {
     down(9); now+=179; omp_actions_tick(); assert(cc_active==9);
     ++now; omp_actions_tick(); assert(cc_active==1);
     up(9); assert(cc_active==9 && !omp_keys[9].taps && !host_down[4]); ++scenarios;
+    // Selector is entered with a momentary K10; a permanent selection must
+    // survive release of K10 as well as release of the selection key.
+    for (uint8_t mode=0;mode<2;++mode) for (uint8_t order=0;order<2;++order) {
+        reset(1);
+        omp_profile.layers[1].keys[9]=(omp_key_t){.mode=1,.term=180,.codes={0,0,0,0,0x5227}};
+        omp_profile.layers[7].keys[0]=(omp_key_t){.mode=mode,.term=180,.codes={0x5203}};
+        down(9);now+=180;omp_actions_tick();assert(cc_active==7);
+        down(0);
+        if(mode) {up(0);now+=180;omp_actions_tick();}
+        assert(cc_active==3 && !omp_momentary_count);
+        if(!mode && order) up(0);
+        up(9);
+        if(!mode && !order) up(0);
+        now+=1000;omp_actions_tick();assert(cc_active==3 && !omp_momentary_count);
+        ++scenarios;
+    }
+    // A permanent switch during nested momentary navigation cancels every
+    // old restoration; a new momentary key still restores the committed layer.
+    reset(1);bind(1,9,0x5227);bind(7,1,0x5222);bind(2,0,0x5203);
+    down(9);down(1);down(0);assert(cc_active==3 && !omp_momentary_count);
+    bind(3,4,0x5225);down(4);assert(cc_active==5);
+    up(9);up(1);up(0);assert(cc_active==5);
+    up(4);assert(cc_active==3 && !omp_momentary_count);++scenarios;
+    // A selector released before the single-tap timeout still commits the
+    // captured selection (instead of reading the restored layer binding).
+    reset(1);bind(1,9,0x5227);
+    omp_profile.layers[7].keys[0]=(omp_key_t){.mode=1,.term=180,.codes={0x5203}};
+    down(9);down(0);up(0);up(9);assert(cc_active==1);
+    now+=180;omp_actions_tick();assert(cc_active==3 && !omp_momentary_count);++scenarios;
     // Legacy TO/TG still retain their press-only behavior.
     reset(7); omp_emit(0x5202,true); omp_emit(0x5202,false);
     assert(cc_active==2); omp_emit(0x5267,true); omp_emit(0x5267,false);
@@ -421,6 +450,58 @@ int main(void) {
     cc_matrix_key_event(1,0,true);assert(host_mods==2 && cc_last_key==4);
     now+=5000;omp_actions_tick();assert(host_mods==2 && cc_last_key==4);
     cc_matrix_key_event(1,0,false);assert(!host_mods && cc_last_key==255);++scenarios;
+    // Direct and long-press shortcuts are pulses, never Windows auto-repeat.
+    // Keep the physical key down for five seconds and then press it again.
+    for (uint8_t mode=0;mode<2;++mode) {
+        reset(1);
+        omp_profile.layers[1].keys[0]=(omp_key_t){.mode=mode,.term=180,
+            .codes={mode ? 4 : 0x0119,0,0,0,mode ? 0x0119 : 0}};
+        for (unsigned press=0;press<2;++press) {
+            unsigned before=report_count;
+            down(0); now+=180;omp_actions_tick();
+            assert(host_mods==1 && host_down[25]==1);
+            now+=9;omp_actions_tick();
+            assert(!host_mods && !host_down[25] && report_count==before+4);
+            for(unsigned tick=0;tick<500;++tick) {now+=10;omp_actions_tick();}
+            assert(report_count==before+4);
+            up(0);now+=200;omp_actions_tick();
+            assert(report_count==before+4 && !omp_keys[0].taps);
+        }
+        ++scenarios;
+    }
+    // Ordinary navigation and typing keys still hold until release.
+    for(uint8_t code=79;code<=82;++code) {
+        reset(1);bind(1,0,code);down(0);
+        now+=5000;omp_actions_tick();assert(host_down[code]==1);
+        up(0);assert(!host_down[code]);++scenarios;
+    }
+    // Real two-key chords: AltGr (right Alt) + Q must reach the host
+    // concurrently, including first-slot and hold-slot tap dances.
+    for (uint8_t modifier=0;modifier<3;++modifier)
+    for (uint8_t typing=0;typing<2;++typing)
+    for (uint8_t order=0;order<2;++order) {
+        reset(1);
+        if (!modifier) bind(1,4,230);
+        else omp_profile.layers[1].keys[4]=(omp_key_t){.mode=1,.term=180,
+            .codes={modifier==1 ? 230 : 0,0,0,0,modifier==2 ? 230 : 0}};
+        omp_profile.layers[1].keys[0]=(omp_key_t){.mode=typing,.term=180,.codes={20}};
+        down(4);now+=5;down(0);
+        assert(host_mods==64 && host_down[20]==1);
+        if(order) {up(4);up(0);} else {up(0);up(4);}
+        now+=200;omp_actions_tick();
+        assert(!host_mods && !host_down[20] && !omp_tap_active && omp_tap_head==omp_tap_tail);
+        ++scenarios;
+    }
+    // A standalone modifier in Tap Dance can still use a second gesture;
+    // a real chord must not accidentally execute that gesture or hold action.
+    reset(1);omp_profile.layers[1].keys[4]=(omp_key_t){.mode=1,.term=180,.codes={230,5,0,0,0x5227}};
+    bind(1,0,20);down(4);down(0);now+=200;omp_actions_tick();
+    assert(host_mods==64 && host_down[20] && cc_active==1);
+    up(0);up(4);assert(!host_mods);++scenarios;
+    down(4);up(4);now+=20;down(4);up(4);now+=180;omp_actions_tick();
+    assert(host_down[5]==1 && !host_mods);now+=9;omp_actions_tick();assert(!host_down[5]);++scenarios;
+    down(4);now+=180;omp_actions_tick();assert(cc_active==7 && !host_mods);
+    up(4);assert(cc_active==1);++scenarios;
     // Requested direct shortcuts: the chord must be sent atomically and
     // every modifier released, including both Ctrl+Win desktop directions.
     const struct {uint16_t code;uint8_t mods,basic;} shortcuts[]={

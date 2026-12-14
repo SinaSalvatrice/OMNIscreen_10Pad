@@ -136,7 +136,7 @@ static void cc_user_layer_change(uint8_t from, uint8_t to) {
         if (s->held) {
             if (s->origin == CC_NAV_LAYER && i == 1) unregister_code(KC_PGDN);
             else if (s->origin != CC_MACRO_LAYER && s->code != KC_NO &&
-                     s->code != KC_TRNS) {
+                     s->code != KC_TRNS && !omp_shortcut_code(s->code)) {
                 if (omp_enabled) omp_emit(s->code, false);
                 else unregister_code16(s->code);
             }
@@ -276,7 +276,7 @@ static bool cc_td_event(uint8_t index, bool pressed) {
             s->held = false;
             if (s->origin == CC_NAV_LAYER && index == 1) unregister_code(KC_PGDN);
             else if (s->code != KC_NO && s->code != KC_TRNS &&
-                     s->origin != CC_MACRO_LAYER) {
+                     s->origin != CC_MACRO_LAYER && !omp_shortcut_code(s->code)) {
                 if (omp_enabled) omp_emit(s->code, false);
                 else unregister_code16(s->code);
             }
@@ -295,7 +295,10 @@ static void cc_td_tick(void) {
             if (s->origin == CC_NAV_LAYER && i == 1) register_code(KC_PGDN);
             else if (s->origin != CC_MACRO_LAYER &&
                      s->code != KC_NO && s->code != KC_TRNS) {
-                if (omp_enabled) omp_emit(s->code, true);
+                if (omp_shortcut_code(s->code)) {
+                    if (omp_enabled) omp_tap(s->code);
+                    else tap_code16(s->code);
+                } else if (omp_enabled) omp_emit(s->code, true);
                 else register_code16(s->code);
             }
         }

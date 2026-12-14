@@ -766,7 +766,9 @@ static bool cc_matrix_key_event(uint8_t row, uint8_t col, bool pressed) {
         if (!omp_enabled) {
             const uint16_t factory_code = cc_layers[cc_active].taps[i];
             if (factory_code != KC_NO && factory_code != KC_TRNS) {
-                if (pressed) register_code16(factory_code);
+                if (omp_shortcut_code(factory_code)) {
+                    if (pressed) tap_code16(factory_code);
+                } else if (pressed) register_code16(factory_code);
                 else unregister_code16(factory_code);
             }
             return false;

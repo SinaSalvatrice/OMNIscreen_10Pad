@@ -7,7 +7,7 @@
 #include "cc_editor_momentary.h"
 
 typedef struct {
-    bool down, holding;
+    bool down, holding, dance_mod, dance_chord;
     uint8_t taps, layer, origin_layer;
     uint16_t pressed_at, released_at, held_code;
     omp_key_t key;
@@ -77,8 +77,10 @@ static bool omp_display_waits_for_input(void) {
 
 static void omp_emit(uint16_t code, bool pressed) {
     if (code == OMP_ACTION_PREVIOUS_LAYER) {
-        if (pressed && cc_previous < omp_profile.layer_count && cc_previous != cc_active)
+        if (pressed && cc_previous < omp_profile.layer_count && cc_previous != cc_active) {
+            omp_momentary_commit();
             layer_move(cc_previous);
+        }
         return;
     }
     if (code == OMP_ACTION_TEXT_SELECT) {
@@ -134,8 +136,10 @@ static void omp_emit(uint16_t code, bool pressed) {
     // Layer actions should not depend on a synthetic QMK row/column event.
     // In particular the second Tap Dance slot can enter a layer directly.
     if (IS_QK_TO(code)) {
-        if (pressed && QK_TO_GET_LAYER(code) < omp_profile.layer_count)
+        if (pressed && QK_TO_GET_LAYER(code) < omp_profile.layer_count) {
+            omp_momentary_commit();
             layer_move(QK_TO_GET_LAYER(code));
+        }
         return;
     }
     if (IS_QK_MOMENTARY(code)) {
@@ -161,6 +165,13 @@ static void omp_key_emit(uint8_t index, uint16_t code, bool pressed) {
     if (IS_QK_MOMENTARY(code))
         omp_momentary_event(index, QK_MOMENTARY_GET_LAYER(code), pressed);
     else omp_emit(code, pressed);
+}
+
+// A shortcut is a complete chord, not a held typing key. Keep bare
+// modifiers, normal keys, mouse buttons and momentary layers holdable.
+static bool omp_shortcut_code(uint16_t code) {
+    return (IS_QK_MODS(code) && QK_MODS_GET_BASIC_KEYCODE(code) != KC_NO) ||
+           code == 0x00B2u || code == 0x00B6u || code == 0x00B7u; // calculator, browser back/forward
 }
 
 static bool omp_macro_code(uint16_t code) {
@@ -230,7 +241,7 @@ static void omp_release_all(void) {
     cc_fixed_release_all();
     omp_volume_current=omp_volume_target=-1;
     for (uint8_t i = 0; i < OMP_KEYS; ++i) {
-        if (omp_keys[i].holding) omp_key_emit(i, omp_keys[i].held_code, false);
+        if (omp_keys[i].holding || omp_keys[i].dance_mod) omp_key_emit(i, omp_keys[i].held_code, false);
         memset(&omp_keys[i], 0, sizeof(omp_keys[i]));
     }
     omp_macro_stop();
@@ -247,11 +258,36 @@ static void omp_finish_dance(uint8_t index) {
     omp_key_state_t *state = &omp_keys[index];
     if (!state->taps) return;
     uint8_t gesture = state->taps > 4 ? 3 : state->taps - 1;
-    omp_tap(state->key.codes[gesture]);
+    // A modifier in the first slot was already sent on physical press/release.
+    if (gesture || !IS_MODIFIER_KEYCODE(state->key.codes[0])) omp_tap(state->key.codes[gesture]);
     omp_last_key = index;
     omp_last_gesture = gesture + 1;
     state->taps = 0;
     cc_dirty = true;
+}
+
+// A second physical key interrupts a modifier's tap dance: the modifier
+// must reach the host before that key, not after the tapping timeout.
+static void omp_prepare_chord(uint8_t index) {
+    for (uint8_t i = 0; i < OMP_KEYS; ++i) {
+        omp_key_state_t *s = &omp_keys[i];
+        if (i == index || !s->down || s->key.mode != 1) continue;
+        if (s->dance_mod) {
+            s->dance_chord = true;
+            s->taps = 0;
+        } else if (!s->holding && IS_MODIFIER_KEYCODE(s->key.codes[4])) {
+            s->holding = true;
+            s->held_code = s->key.codes[4];
+            s->taps = 0;
+            omp_key_emit(i, s->held_code, true);
+        }
+    }
+}
+
+static bool omp_any_modifier(void) {
+    for (uint8_t i = 0; i < ARRAY_SIZE(omp_mod_refs); ++i)
+        if (omp_mod_refs[i]) return true;
+    return false;
 }
 
 static bool omp_key_event(uint8_t index, bool pressed) {
@@ -259,6 +295,7 @@ static bool omp_key_event(uint8_t index, bool pressed) {
     omp_key_state_t *state = &omp_keys[index];
     if (pressed) {
         if (state->down) return true;
+        omp_prepare_chord(index);
         if (state->taps && (state->origin_layer != cc_active ||
             timer_elapsed(state->released_at) >= state->key.term)) omp_finish_dance(index);
         if (!state->taps) {
@@ -277,6 +314,7 @@ static bool omp_key_event(uint8_t index, bool pressed) {
             }
         }
         state->down = true;
+        state->dance_mod = state->dance_chord = false;
         state->pressed_at = timer_read();
         omp_down_mask |= 1u << index;
         omp_last_key = index;
@@ -284,10 +322,26 @@ static bool omp_key_event(uint8_t index, bool pressed) {
         if (!cc_home_view) cc_dirty = true;
         if (state->key.mode == 0) {
             uint16_t code = state->key.codes[0];
-            if (omp_macro_code(code)) omp_tap(code);
+            if (omp_macro_code(code) || omp_shortcut_code(code)) omp_tap(code);
             else {
                 state->holding = true;
                 state->held_code = code;
+                omp_key_emit(index, code, true);
+            }
+        } else if (state->key.mode == 1) {
+            const uint16_t code = state->key.codes[0];
+            if (IS_MODIFIER_KEYCODE(code)) {
+                state->dance_mod = true;
+                state->dance_chord = (omp_down_mask & ~(1u << index)) != 0;
+                if (state->dance_chord) state->taps = 0;
+                state->held_code = code;
+                omp_key_emit(index, code, true);
+            } else if (code > KC_TRNS && code <= 0xA4u && omp_any_modifier()) {
+                // In a physical chord, a normal typing key must not wait
+                // until after its modifier has been released.
+                state->holding = true;
+                state->held_code = code;
+                state->taps = 0;
                 omp_key_emit(index, code, true);
             }
         } else if (state->key.mode == 2) {
@@ -311,6 +365,15 @@ static bool omp_key_event(uint8_t index, bool pressed) {
             state->holding = false;
             state->taps = 0;
         } else if (state->key.mode == 1) {
+            if (state->dance_mod) {
+                omp_key_emit(index, state->held_code, false);
+                state->dance_mod = false;
+                if (state->dance_chord) {
+                    state->taps = 0;
+                    if (!cc_home_view) cc_dirty = true;
+                    return true;
+                }
+            }
             state->released_at = timer_read();
             ++state->taps;
             if (state->taps >= 4) omp_finish_dance(index);
@@ -326,12 +389,16 @@ static void omp_actions_tick(void) {
         omp_key_state_t *s = &omp_keys[index];
         if (s->key.mode != 1) continue;
         uint16_t hold_term = index == 11 && s->key.codes[4] == OMP_ACTION_MENU ? 2000u : s->key.term;
-        if (s->down && !s->holding && timer_elapsed(s->pressed_at) >= hold_term &&
+        if (s->down && !s->holding && !s->dance_chord && timer_elapsed(s->pressed_at) >= hold_term &&
             s->key.codes[4] > KC_TRNS) {
+            if (s->dance_mod) {
+                omp_key_emit(index, s->held_code, false);
+                s->dance_mod = false;
+            }
             s->holding = true;
             s->held_code = s->key.codes[4];
             s->taps = 0;
-            if (omp_macro_code(s->held_code)) {
+            if (omp_macro_code(s->held_code) || omp_shortcut_code(s->held_code)) {
                 omp_tap(s->held_code);
                 s->held_code = KC_NO;
             } else omp_key_emit(index, s->held_code, true);

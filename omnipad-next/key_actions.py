@@ -91,8 +91,16 @@ def layer_actions(layers):
             for prefix,base in (("Layer: ",0x5200),("Momentary Layer: ",MOMENTARY_LAYER))}
 
 def project_actions(layers):
-    return {**{name:code for name,code in BUILTINS.items()
+    from direct_capture import parse_keyboard_action
+    actions={**{name:code for name,code in BUILTINS.items()
                if not name.startswith(("Layer: ","Momentary Layer: "))},**layer_actions(layers)}
+    for layer in layers:
+        for slots in layer.get("actions",{}).values():
+            if not isinstance(slots,dict):continue
+            for value in slots.values():
+                code=parse_keyboard_action(value)
+                if code is not None:actions[value]=code
+    return actions
 
 def momentary_allowed(key, mode, gesture, fixed=False):
     """Only physical key down/up or a real hold may own a momentary action."""
