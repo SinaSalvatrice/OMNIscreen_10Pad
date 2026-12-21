@@ -6,25 +6,45 @@ hid. Prefer the compiled extension, leaving the global packages unchanged.
 from __future__ import annotations
 
 import importlib.util
+import sys
 import sysconfig
 from pathlib import Path
 
 
+def _candidate_dirs() -> list[Path]:
+    dirs: list[Path] = []
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", "")
+        if meipass:
+            dirs.append(Path(meipass))
+        dirs.append(Path(sys.executable).resolve().parent)
+        dirs.append(Path(sys.executable).resolve().parent / "_internal")
+    try:
+        platlib = sysconfig.get_paths().get("platlib")
+        if platlib:
+            dirs.append(Path(platlib))
+    except Exception:
+        pass
+    return dirs
+
+
 def load_hidapi():
-    base = Path(sysconfig.get_paths()["platlib"])
-    paths = sorted(base.glob("hid*.pyd")) + sorted(base.glob("hid*.so"))
-    for path in paths:
-        if not path.name.startswith("hid."):
+    for base in _candidate_dirs():
+        if not base.exists():
             continue
-        try:
-            spec = importlib.util.spec_from_file_location("hid", path)
-            if spec is None or spec.loader is None:
+        paths = sorted(base.glob("hid*.pyd")) + sorted(base.glob("hid*.so"))
+        for path in paths:
+            if not path.name.startswith("hid."):
                 continue
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            return module
-        except (ImportError, OSError):
-            continue
+            try:
+                spec = importlib.util.spec_from_file_location("hid", path)
+                if spec is None or spec.loader is None:
+                    continue
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                return module
+            except (ImportError, OSError):
+                continue
     try:
         import hid
         hid.enumerate()

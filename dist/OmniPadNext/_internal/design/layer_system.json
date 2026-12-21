@@ -1,0 +1,932 @@
+{
+  "schema_version": 1,
+  "status": "VIA_KEYMAP_SOURCE",
+  "native_resolution": [
+    240,
+    320
+  ],
+  "screen": [
+    320,
+    240
+  ],
+  "orientation": "landscape_controls_right",
+  "key_layout": [
+    4,
+    4,
+    2
+  ],
+  "wide_key": 9,
+  "display": {
+    "left_icon_px": 100,
+    "header_px": 28,
+    "footer_px": 25,
+    "animation": "quick-accent-notice",
+    "module_menu": [
+      "DISPLAY",
+      "ENCODER",
+      "HOME",
+      "MATRIX",
+      "HELP",
+      "COLORS"
+    ],
+    "matrix_test": {
+      "kind": "live_key_matrix_test",
+      "layout": "physical_4_4_2",
+      "source": "physical_keys",
+      "shows": [
+        "K1-K10",
+        "row_col",
+        "pressed_released",
+        "currently_pressed_count",
+        "total_press_count",
+        "last_pressed_key"
+      ],
+      "exit": [
+        "K0_single",
+        "K0_triple",
+        "encoder_push",
+        "K0_double_to_home"
+      ],
+      "suppress_host_input": true
+    }
+  },
+  "gestures": {
+    "tap_ms": 240,
+    "single": "VIA dynamic per-layer keycode; K5/K9/K10 fixed immediate modifiers",
+    "double": "K9 (Ctrl): switch to CCSTUDIO after two clean short taps",
+    "hold": "K5 Shift / K9 Ctrl / K10 Alt active immediately, including chords",
+    "k0": {
+      "hardware_pin": "GP11",
+      "dedicated_module_only": true,
+      "single": "toggle display/encoder control or exit matrix test",
+      "double": "switch to DEFAULT and display mode",
+      "hold": "module menu",
+      "tap_window_ms": 250,
+      "hold_ms": 620,
+      "triple": "matrix test"
+    },
+    "encoder_push": {
+      "display": "activate preview or menu",
+      "macro": "per-layer predefined encoder press"
+    }
+  },
+  "layers": [
+    {
+      "id": "CCSTUDIO",
+      "name": "CCSTUDIO",
+      "accent": "#CE865E",
+      "icon": [
+        ".......##.......",
+        ".......##.......",
+        "...##..##..##...",
+        "....########....",
+        ".....######.....",
+        "..############..",
+        ".....######.....",
+        "....########....",
+        "...##..##..##...",
+        ".......##.......",
+        ".......##......."
+      ],
+      "keys": [
+        {
+          "label": "HIDE",
+          "tap": "LCTL(LALT(KC_1))",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "LOCK",
+          "tap": "LCTL(LALT(KC_2))",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "PLAY",
+          "tap": "LCTL(LALT(KC_3))",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "VIEW",
+          "tap": "LCTL(LALT(KC_4))",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SHIFT",
+          "tap": "KC_LSFT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "COMP",
+          "tap": "LCTL(LALT(KC_6))",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "ANIM",
+          "tap": "LCTL(LALT(KC_7))",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "PICK",
+          "tap": "LCTL(LALT(KC_8))",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "CTRL",
+          "tap": "KC_LCTL",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "ALT",
+          "tap": "KC_LALT",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "MS_WHLU",
+        "cw": "MS_WHLD",
+        "press": "MS_BTN1"
+      }
+    },
+    {
+      "id": "DEFAULT",
+      "name": "DEFAULT",
+      "accent": "#6CA5E5",
+      "icon": [
+        ".......##.......",
+        "......####......",
+        ".....######.....",
+        "....###..###....",
+        "...###....###...",
+        "..###......###..",
+        ".###...##...###.",
+        "..###..##..###..",
+        "...###.##.###...",
+        "....####.###....",
+        ".....######.....",
+        "......####......",
+        ".......##......."
+      ],
+      "keys": [
+        {
+          "label": "ESC",
+          "tap": "KC_ESC",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "ENTER",
+          "tap": "KC_ENT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "TAB",
+          "tap": "KC_TAB",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "BKSP",
+          "tap": "KC_BSPC",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SHIFT",
+          "tap": "KC_LSFT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "DEL",
+          "tap": "KC_DEL",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "EXPL",
+          "tap": "LGUI(KC_E)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "DESK",
+          "tap": "LGUI(KC_D)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "CTRL",
+          "tap": "KC_LCTL",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "ALT",
+          "tap": "KC_LALT",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "MS_WHLU",
+        "cw": "MS_WHLD",
+        "press": "MS_BTN1"
+      }
+    },
+    {
+      "id": "NAV",
+      "name": "NAV",
+      "accent": "#79D4CC",
+      "icon": [
+        ".......##.......",
+        "......####......",
+        ".....######.....",
+        "....###..###....",
+        "...###....###...",
+        "..###......###..",
+        ".###...##...###.",
+        "..###..##..###..",
+        "...###.##.###...",
+        "....####.###....",
+        ".....######.....",
+        "......####......",
+        ".......##......."
+      ],
+      "keys": [
+        {
+          "label": "HOME",
+          "tap": "KC_HOME",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "PGUP",
+          "tap": "KC_PGUP",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "UP",
+          "tap": "KC_UP",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "END",
+          "tap": "KC_END",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SHIFT",
+          "tap": "KC_LSFT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "LEFT",
+          "tap": "KC_LEFT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "DOWN",
+          "tap": "KC_DOWN",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "RIGHT",
+          "tap": "KC_RGHT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "CTRL",
+          "tap": "KC_LCTL",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "ALT",
+          "tap": "KC_LALT",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "KC_NO",
+        "cw": "KC_NO",
+        "press": "KC_NO"
+      }
+    },
+    {
+      "id": "TEXT",
+      "name": "TEXT",
+      "accent": "#DDA9C8",
+      "icon": [
+        "..############..",
+        "..############..",
+        "......####......",
+        "......####......",
+        "......####......",
+        "......####......",
+        "......####......",
+        "......####......",
+        "......####......",
+        "......####......",
+        "....########....",
+        "....########...."
+      ],
+      "keys": [
+        {
+          "label": "UNDO",
+          "tap": "LCTL(KC_Y)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "REDO",
+          "tap": "LCTL(KC_Z)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "BOLD",
+          "tap": "LCTL(KC_B)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "ITAL",
+          "tap": "LCTL(KC_I)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SHIFT",
+          "tap": "KC_LSFT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "COPY",
+          "tap": "LCTL(KC_C)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "PASTE",
+          "tap": "LCTL(KC_V)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "CUT",
+          "tap": "LCTL(KC_X)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SPACE",
+          "tap": "KC_SPC",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "ENTER",
+          "tap": "KC_ENT",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "KC_LEFT",
+        "cw": "KC_RGHT",
+        "press": "MS_BTN1"
+      }
+    },
+    {
+      "id": "SHORTCUT",
+      "name": "SHORTCUT",
+      "accent": "#EDB377",
+      "icon": [
+        "......####......",
+        "...###.##.###...",
+        "..##..####..##..",
+        "..##.##..##.##..",
+        "..####....####..",
+        ".####......####.",
+        ".####......####.",
+        "..####....####..",
+        "..##.##..##.##..",
+        "..##..####..##..",
+        "...###.##.###...",
+        "......####......"
+      ],
+      "keys": [
+        {
+          "label": "COPY",
+          "tap": "LCTL(KC_C)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "PASTE",
+          "tap": "LCTL(KC_V)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "CUT",
+          "tap": "LCTL(KC_X)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "ALL",
+          "tap": "LCTL(KC_A)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SHIFT",
+          "tap": "KC_LSFT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "UNDO",
+          "tap": "LCTL(KC_Y)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "REDO",
+          "tap": "LCTL(KC_Z)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SAVE",
+          "tap": "LCTL(KC_S)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "CLIP",
+          "tap": "LGUI(KC_V)",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SHOT",
+          "tap": "LGUI(LSFT(KC_S))",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "LCTL(KC_Y)",
+        "cw": "LCTL(KC_Z)",
+        "press": "LCTL(KC_S)"
+      }
+    },
+    {
+      "id": "MACROS",
+      "name": "MACROS",
+      "accent": "#B796D9",
+      "icon": [
+        "....##....##....",
+        "....##....##....",
+        "..############..",
+        "..############..",
+        "....##....##....",
+        "....##....##....",
+        "..############..",
+        "..############..",
+        "....##....##....",
+        "....##....##...."
+      ],
+      "keys": [
+        {
+          "label": "M1",
+          "tap": "QK_MACRO_0",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "M2",
+          "tap": "QK_MACRO_1",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "M3",
+          "tap": "QK_MACRO_2",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "M4",
+          "tap": "QK_MACRO_3",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "REC",
+          "tap": "KC_NO",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "M5",
+          "tap": "QK_MACRO_4",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "M6",
+          "tap": "QK_MACRO_5",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "M7",
+          "tap": "QK_MACRO_6",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "PLAY",
+          "tap": "KC_NO",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "BANK",
+          "tap": "KC_NO",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "KC_NO",
+        "cw": "KC_NO",
+        "press": "KC_NO"
+      }
+    },
+    {
+      "id": "SETTINGS",
+      "name": "SETTINGS",
+      "accent": "#94BE87",
+      "icon": [
+        "...##...........",
+        "...####.........",
+        "...######.......",
+        "...########.....",
+        "...##########...",
+        "...############.",
+        "...############.",
+        "...##########...",
+        "...########.....",
+        "...######.......",
+        "...####.........",
+        "...##..........."
+      ],
+      "keys": [
+        {
+          "label": "RGB",
+          "tap": "UG_TOGG",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "HUE-",
+          "tap": "UG_HUED",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "HUE+",
+          "tap": "UG_HUEU",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SAVE",
+          "tap": "KC_NO",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "ZONE",
+          "tap": "KC_NO",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "BRI-",
+          "tap": "UG_VALD",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "BRI+",
+          "tap": "UG_VALU",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SPEED",
+          "tap": "UG_SPDU",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "PAL",
+          "tap": "KC_NO",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "BACK",
+          "tap": "KC_NO",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "KC_NO",
+        "cw": "KC_NO",
+        "press": "KC_NO"
+      }
+    },
+    {
+      "id": "MEDIA",
+      "name": "MEDIA",
+      "accent": "#F1BB75",
+      "icon": [
+        ".......##.......",
+        "......####......",
+        ".....######.....",
+        "....###..###....",
+        "...###....###...",
+        "..###......###..",
+        ".###...##...###.",
+        "..###..##..###..",
+        "...###.##.###...",
+        "....####.###....",
+        ".....######.....",
+        "......####......",
+        ".......##......."
+      ],
+      "keys": [
+        {
+          "label": "MUTE",
+          "tap": "KC_MUTE",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "VOL-",
+          "tap": "KC_VOLD",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "VOL+",
+          "tap": "KC_VOLU",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "STOP",
+          "tap": "KC_MSTP",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SHIFT",
+          "tap": "KC_LSFT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "PREV",
+          "tap": "KC_MPRV",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "NEXT",
+          "tap": "KC_MNXT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "PLAY",
+          "tap": "KC_MPLY",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "CTRL",
+          "tap": "KC_LCTL",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "ALT",
+          "tap": "KC_LALT",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "KC_MPRV",
+        "cw": "KC_MNXT",
+        "press": "KC_MPLY"
+      }
+    },
+    {
+      "id": "NUMBERS",
+      "name": "NUMBERS",
+      "accent": "#D8B65B",
+      "icon": [
+        ".###.###.###....",
+        ".###.###.###....",
+        "................",
+        ".###.###.###....",
+        ".###.###.###....",
+        "................",
+        ".###.###.###....",
+        ".###.###.###....",
+        "................",
+        ".....###........",
+        ".....###........"
+      ],
+      "keys": [
+        {
+          "label": "1",
+          "tap": "KC_1",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "2",
+          "tap": "KC_2",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "3",
+          "tap": "KC_3",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "4",
+          "tap": "KC_4",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "5",
+          "tap": "KC_5",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "6",
+          "tap": "KC_6",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "7",
+          "tap": "KC_7",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "8",
+          "tap": "KC_8",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "9",
+          "tap": "KC_9",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "0",
+          "tap": "KC_0",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "MS_WHLU",
+        "cw": "MS_WHLD",
+        "press": "KC_ENT"
+      }
+    },
+    {
+      "id": "GAME",
+      "name": "GAME",
+      "accent": "#59C883",
+      "icon": [
+        "................",
+        "...##....##.....",
+        "..####..####....",
+        "..####..####....",
+        "...##....##.....",
+        "................",
+        ".....####.......",
+        "....######......",
+        "...########.....",
+        "....######......",
+        ".....####.......",
+        "................",
+        "..##..##..##....",
+        "..##..##..##....",
+        "................",
+        "................"
+      ],
+      "keys": [
+        {
+          "label": "R",
+          "tap": "KC_R",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "Q",
+          "tap": "KC_Q",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "W",
+          "tap": "KC_W",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "E",
+          "tap": "KC_E",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SHFT",
+          "tap": "KC_LSFT",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "A",
+          "tap": "KC_A",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "S",
+          "tap": "KC_S",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "D",
+          "tap": "KC_D",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "SPACE",
+          "tap": "KC_SPC",
+          "hold": "KC_NO"
+        },
+        {
+          "label": "CTRL",
+          "tap": "KC_LCTL",
+          "hold": "KC_NO"
+        }
+      ],
+      "encoder": {
+        "ccw": "MS_WHLU",
+        "cw": "MS_WHLD",
+        "press": "KC_F"
+      }
+    }
+  ],
+  "key_count": 10,
+  "tall_key": 5,
+  "physical_keys": [
+    {
+      "id": "K1",
+      "row": 0,
+      "col": 0,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": "K2",
+      "row": 0,
+      "col": 1,
+      "x": 1,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": "K3",
+      "row": 0,
+      "col": 2,
+      "x": 2,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": "K4",
+      "row": 0,
+      "col": 3,
+      "x": 3,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": "K5",
+      "row": 1,
+      "col": 0,
+      "x": 0,
+      "y": 1,
+      "w": 1,
+      "h": 2
+    },
+    {
+      "id": "K6",
+      "row": 1,
+      "col": 1,
+      "x": 1,
+      "y": 1,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": "K7",
+      "row": 1,
+      "col": 2,
+      "x": 2,
+      "y": 1,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": "K8",
+      "row": 1,
+      "col": 3,
+      "x": 3,
+      "y": 1,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": "K9",
+      "row": 2,
+      "col": 1,
+      "x": 1,
+      "y": 2,
+      "w": 2,
+      "h": 1
+    },
+    {
+      "id": "K10",
+      "row": 2,
+      "col": 3,
+      "x": 3,
+      "y": 2,
+      "w": 1,
+      "h": 1
+    }
+  ]
+}

@@ -3,10 +3,22 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 import os
+import sys
 from pathlib import Path
 from key_actions import BUTTON_ACTION_KEYS, BUILTINS, KEY_MODES, LEGACY_EMPTY, LIBRARY_PREFIX, compile_entry, valid_library_id, project_actions
 
-ROOT = Path(__file__).resolve().parents[1]
+def _find_root() -> Path:
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        for cand in (exe_dir, exe_dir.parent, exe_dir.parent.parent, Path(r"C:\GitHub\OMNIscreen_10Pad")):
+            if (cand / "design" / "layer_system.json").exists():
+                return cand
+        meipass = getattr(sys, "_MEIPASS", "")
+        if meipass:
+            return Path(meipass)
+    return Path(__file__).resolve().parents[1]
+
+ROOT = _find_root()
 LAYER_DATA = json.loads((ROOT / "design/layer_system.json").read_text(encoding="utf-8"))
 LAYER_IDS = tuple(x["id"] for x in LAYER_DATA["layers"])
 SCHEMA = "omnipad-next-v1"

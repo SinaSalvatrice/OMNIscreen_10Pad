@@ -14,7 +14,14 @@ from xml.etree import ElementTree
 from assignment_operations import INPUTS,copy_assignments,paste_assignments,clear_assignments,assignment_changes,undo_assignment_changes
 from layer_operations import clear_layers
 from firmware_override import prepare_override,build_override
-from device import LiveUsb
+from device import LiveUsb, is_omnipad_connected
+from ninekey import (INPUT_NAMES as NINEKEY_INPUTS, KEY_NAMES as NINEKEY_KEY_NAMES,
+                     LAYER_NAMES as NINEKEY_LAYER_NAMES, OLED_PAGES as NINEKEY_OLED_PAGES,
+                     RGB_ZONE_LABELS as NINEKEY_ZONE_LABELS, RGB_ZONES as NINEKEY_ZONES,
+                     is_ninekey_connected)
+from ninekey_view import NineKeyView, OMNI, NINE, draw_ninekey_shapes, render_ninekey
+from spacemouse import is_spacemouse_connected
+from spacemouse_view import SpaceMouseView, SPACEMOUSE
 from key_actions import (FACTORY_ACTIONS, LAYER_ACTIONS, MOMENTARY_ACTIONS, SYSTEM_ACTIONS, momentary_allowed, BUILTINS, DEFAULT_ACTION, FUNCTIONS, InternalMacroCapacityError, KEY_MODES, LEGACY_EMPTY,
                          LETTERS, LIBRARY_PREFIX, MEDIA, MOUSE, project_actions, NAVIGATION, NO_ACTION,
                          NUMBERS, SHORTCUTS)
@@ -135,6 +142,12 @@ class App:
         self.key_buttons = {}
         self.animation_tick = None
         self.nav_buttons = {}
+        self.device_kind = OMNI
+        self.auto_device = True
+        self.auto_probe = None
+        self.next_auto_probe = 0.0
+        self.nine = NineKeyView(self)
+        self.spacemouse = SpaceMouseView(self)
         self.build_shell()
         self.build_page()
         self.animation_tick = self.root.after(40, self.animate)
@@ -189,6 +202,7 @@ class App:
         top.pack(fill="x", pady=(5, 12))
         self.title = self.text(top, "LEDs", size=19, bold=True)
         self.title.pack(side="left")
+        self.project_tools = top
         ttk.Button(top, text="Projekt speichern", command=self.save).pack(side="right")
         self.save_status = tk.StringVar(value="Lokaler Entwurf")
         self.text(top, "Nur PC-Projekt · kein EEPROM-Schreiben", color=MUTED, size=9).pack(
@@ -203,7 +217,8 @@ class App:
         self.layer_choice.pack(side="left")
         self.layer_choice.bind("<<ComboboxSelected>>", self.select_layer)
         self.layer_choice.bind("<Button-3>",self.show_layer_context_menu)
-        ttk.Button(self.layer_bar,text="Layer verwalten",command=self.manage_layers).pack(side="left",padx=10)
+        self.layer_manage_btn = ttk.Button(self.layer_bar, text="Layer verwalten", command=self.manage_layers)
+        self.layer_manage_btn.pack(side="left", padx=10)
         self.status = tk.StringVar(value="Neues Projekt · Änderungen werden lokal gespeichert")
         self.text(self.layer_bar, "", color=MUTED, size=9).pack(side="left", padx=6)
         self.status_label = tk.Label(self.layer_bar, textvariable=self.status, bg=PANEL,
@@ -239,6 +254,7 @@ class App:
             if choice and not self.save():
                 return
         self.stop_direct_capture()
+        self.spacemouse.stop_live()
         self.root.after_cancel(self.animation_tick)
         if self.slider_dialog is not None:self.slider_dialog.destroy()
         self.usb_worker.submit(self.usb.close)
@@ -247,18 +263,95 @@ class App:
         self.root.destroy()
 
     def show(self, view):
+        if self.device_kind == SPACEMOUSE and view != self.view:
+            self.spacemouse.stop_live()
         self.view = view
         self.build_page()
 
+    def switch_device(self, kind, *, manual=False):
+        if manual:
+            self.auto_device = False
+        if kind == self.device_kind or kind not in (OMNI, NINE, SPACEMOUSE):
+            return
+        if self.usb_busy or self.firmware_future is not None or self.nine.future is not None:
+            self.status.set("Bitte laufende Geräteoperation abwarten.")
+            self.build_page()
+            return
+        self.stop_direct_capture()
+        if getattr(self, "spacemouse", None) is not None:
+            self.spacemouse.stop_live()
+        # A queued Omni poll may finish first; all device traffic stays serialized.
+        self.usb_future = None
+        self.device_kind = kind
+        self.view = "Gerät"
+        self.selected_key = "K1"
+        self.selected_keys = {"K1"}
+        self.zone = NINEKEY_ZONES[0] if kind == NINE else BASE_GROUPS[0]
+        if kind == NINE:
+            self.usb_worker.submit(self.usb.close)
+            if hasattr(self.nine, "ensure_state"):
+                self.nine.ensure_state()
+            self.nine.load()
+        elif kind == SPACEMOUSE:
+            self.usb_worker.submit(self.usb.close)
+            self.nine.snapshot = None
+            self.spacemouse.load()
+        else:
+            self.nine.snapshot = None
+            self.usb_refresh = True
+        if hasattr(self, "layer_choice"):
+            self.refresh_layer_choices()
+        self.build_page()
+
+    @staticmethod
+    def _probe_other_device(current_kind: str) -> str | None:
+        checks = (
+            (OMNI, is_omnipad_connected),
+            (NINE, is_ninekey_connected),
+            (SPACEMOUSE, is_spacemouse_connected),
+        )
+        for kind, fn in checks:
+            if kind != current_kind and fn():
+                return kind
+        return None
+
+    def maybe_auto_switch(self, *, nine_connected: bool):
+        if not getattr(self, "auto_device", False) or self.usb_busy or self.firmware_future is not None:
+            return
+        if self.auto_probe is not None:
+            return
+        now = time.monotonic()
+        if now < getattr(self, "next_auto_probe", 0.0):
+            return
+        self.next_auto_probe = now + 1.5
+        if not nine_connected:
+            self.auto_probe = self.usb_worker.submit(self._probe_other_device, self.device_kind)
+
     def refresh_layer_choices(self):
+        if self.device_kind == NINE:
+            self.layer_choice.configure(values=[f"{i} · {name}" for i, name in enumerate(NINEKEY_LAYER_NAMES)])
+            self.layer_choice.current(self.nine.active_layer())
+            if hasattr(self, "layer_manage_btn") and self.layer_manage_btn.winfo_exists():
+                self.layer_manage_btn.configure(state="disabled")
+            return
         self.layer_choice.configure(values=[f"{i} · {layer['name']}" for i,layer in enumerate(self.project["layers"])])
         self.layer_choice.current(self.layer)
+        if hasattr(self, "layer_manage_btn") and self.layer_manage_btn.winfo_exists():
+            self.layer_manage_btn.configure(state="normal")
 
     def manage_layers(self):
+        if self.device_kind == NINE:
+            return
         from layer_manager import LayerManager
         LayerManager(self)
 
     def select_layer(self, _event=None):
+        if self.device_kind == NINE:
+            self.nine.set_active_layer(self.layer_choice.current())
+            self.mark_changed()
+            self.simulate("Layerwechsel")
+            self.build_page()
+            return
         self.layer = self.layer_choice.current()
         self.project["active_layer"] = self.layer
         self.mark_changed()
@@ -278,6 +371,29 @@ class App:
             btn.configure(bg=ACCENT if key == self.view else PANEL,
                           fg=BG if key == self.view else TEXT,
                           activebackground="#85CCBD")
+        for name, button in self.nav_buttons.items():
+            if self.device_kind == OMNI:
+                state = "normal"
+            elif self.device_kind == NINE:
+                state = "disabled" if name == "SD-Karte" else "normal"
+            else:
+                state = "normal" if name in ("Gerät", "Belegung") else "disabled"
+            button.configure(state=state)
+        children = self.project_tools.winfo_children()
+        if self.device_kind == SPACEMOUSE:
+            self.layer_bar.pack_forget()
+            for widget in children[1:]:
+                widget.pack_forget()
+            if self.view == "Belegung":
+                self.spacemouse.keys_page(self.content)
+            else:
+                self.spacemouse.device_page(self.content)
+            return
+        if not self.layer_bar.winfo_manager():
+            self.layer_bar.pack(fill="x", pady=(0, 12), before=self.content)
+            children[1].pack(side="right")
+            children[2].pack(side="right", padx=12)
+        self.refresh_layer_choices()
         if self.view == "LEDs":
             self.build_led_page()
         elif self.view == "Belegung":
@@ -295,10 +411,37 @@ class App:
         return tk.Frame(parent, bg=PANEL, padx=14, pady=14, **kwargs)
 
     def build_device_page(self):
-        scroll=ScrollFrame(self.content)
-        scroll.pack(fill='both',expand=True)
-        box=scroll.body
+        self.nine.choose(self.content)
+        scroll = ScrollFrame(self.content)
+        scroll.pack(fill='both', expand=True)
+        box = scroll.body
         self.text(box, "Gerätestatus", size=17, bold=True).pack(anchor="w")
+        if self.device_kind == NINE:
+            self.text(
+                box,
+                "Erkanntes Gerät: 9-Key Macro Master (0xFEED:0x9B01). "
+                "Belegungen, QMK-Makros (M0–M15), 65-LED-Zonen und OLED-Startseite werden über VIA USB gespeichert.",
+                color=MUTED,
+                wrap=620,
+            ).pack(anchor="w", pady=(8, 15))
+            self.text(box, "USB / HID", color=ACCENT, bold=True).pack(anchor="w")
+            tk.Label(box, textvariable=self.device_status, bg=PANEL, fg=TEXT,
+                     justify="left", anchor="w", wraplength=700).pack(fill="x", pady=8)
+            ttk.Button(box, text="Vom 9-Key neu einlesen", command=self.check_device).pack(
+                anchor="w", pady=(0, 20))
+            for line in (
+                "Tasten: 3×3 Matrix (9 Tasten) · Drehencoder mit Drucktaster · 17 Firmware-Layer",
+                "LEDs: 9 Tasten-LEDs · 6 Zwischenraum-LEDs · 50 Rahmen-LEDs (65 LEDs, 9 RGB-Slots)",
+                "Makros: 16 QMK Dynamic Macro Slots (M0–M15) im EEPROM",
+            ):
+                self.text(box, line, color=MUTED).pack(anchor="w", pady=4)
+            self.text(box, "Projektverwaltung", size=15, bold=True).pack(anchor="w", pady=(28, 8))
+            row = tk.Frame(box, bg=PANEL)
+            row.pack(anchor="w")
+            ttk.Button(row, text="Projekt öffnen", command=self.open_project).pack(side="left", padx=(0, 7))
+            ttk.Button(row, text="Speichern unter …", command=self.save_as).pack(side="left")
+            scroll.bind_contents()
+            return
         self.text(box, "Belegungen können als feste Firmware übernommen werden. Flashen erfolgt ausschließlich separat.",
                   color=MUTED, wrap=620).pack(anchor="w", pady=(8, 15))
         self.text(box, "USB / HID", color=ACCENT, bold=True).pack(anchor="w")
@@ -377,6 +520,9 @@ class App:
             self.sd_status.set("SD-Operation wird abgebrochen …")
 
     def check_device(self):
+        if self.device_kind == NINE:
+            self.nine.load()
+            return
         self.usb_refresh = True
 
     def open_project(self):
@@ -392,6 +538,7 @@ class App:
             return
         self.project, self.path = project, Path(file)
         self.layer = project["active_layer"]
+        self.nine.ensure_state()
         self.refresh_layer_choices()
         self.dirty = False
         self.build_page()
@@ -418,8 +565,12 @@ class App:
         area.grid_rowconfigure(0, weight=1)
         preview = self.card(area)
         preview.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
-        self.frame_header(preview, "73 LEDs · Live-Vorschau",
-                          "30 Matrix-LEDs · 43 Rahmen-LEDs")
+        if self.device_kind == NINE:
+            self.frame_header(preview, "65 LEDs · Live-Vorschau",
+                              "9 Tasten-LEDs · 6 Zwischenraum-LEDs · 50 Rahmen-LEDs")
+        else:
+            self.frame_header(preview, "73 LEDs · Live-Vorschau",
+                              "30 Matrix-LEDs · 43 Rahmen-LEDs")
         tk.Label(preview, textvariable=self.live_status, bg=PANEL, fg=ACCENT,
                  anchor="w").pack(fill="x", pady=(0, 6))
         self.preview_canvas = tk.Canvas(preview, bg=BG, highlightthickness=0,
@@ -445,11 +596,14 @@ class App:
         self.upload_button.pack(fill="x", pady=(0, 10))
         ttk.Button(right, text="Alle Layer speichern",
                    command=lambda: self.upload_lighting(all_layers=True)).pack(fill="x", pady=(0, 10))
+        zones = NINEKEY_ZONES if self.device_kind == NINE else BASE_GROUPS
+        if self.zone not in zones:
+            self.zone = zones[0]
+        zone_names = [NINEKEY_ZONE_LABELS[z] for z in zones] if self.device_kind == NINE else [NAMES[z] for z in zones]
         self.text(right, "LED-Bereich", color=MUTED, size=10).pack(anchor="w")
-        self.zone_option = ttk.Combobox(right, state="readonly",
-                                        values=[NAMES[z] for z in BASE_GROUPS])
+        self.zone_option = ttk.Combobox(right, state="readonly", values=zone_names)
         self.zone_option.pack(fill="x", pady=(4, 10))
-        self.zone_option.current(BASE_GROUPS.index(self.zone))
+        self.zone_option.current(zones.index(self.zone))
         self.zone_option.bind("<<ComboboxSelected>>", self.change_zone)
         notebook = ttk.Notebook(right)
         notebook.pack(fill="both", expand=True)
@@ -592,6 +746,8 @@ class App:
         scale.pack(fill="x", pady=(0, 2))
 
     def edit_target(self):
+        if self.device_kind == NINE:
+            return {"groups": self.nine.current_rgb_groups()}
         return self.project["layers"][self.layer]
 
     def load_light(self):
@@ -683,7 +839,8 @@ class App:
                                     fill=color, outline="")
 
     def change_zone(self, _event=None):
-        self.zone = BASE_GROUPS[self.zone_option.current()]
+        zones = NINEKEY_ZONES if self.device_kind == NINE else BASE_GROUPS
+        self.zone = zones[self.zone_option.current()]
         self.load_light()
 
     def write_light(self, *_args):
@@ -695,6 +852,8 @@ class App:
         reaction.update({key: var.get() for key, var in self.reaction_vars.items()})
         reaction["triggers"] = [trigger for trigger, var in self.trigger_vars.items() if var.get()]
         self.mark_changed()
+        if self.device_kind == NINE:
+            self.nine.queue_live_rgb_preview()
 
     def pick_color(self, variable, mode=None):
         selected = colorchooser.askcolor(color=variable.get(), parent=self.root,
@@ -707,7 +866,8 @@ class App:
     def simulate(self, trigger, at=None):
         now = time.monotonic() - self.started if at is None else at
         self.reaction_hue = (self.reaction_hue + 73) % 256
-        self.events.append(Pulse(trigger, now, self.layer, self.reaction_hue / 256))
+        layer = self.nine.active_layer() if self.device_kind == NINE else self.layer
+        self.events.append(Pulse(trigger, now, layer, self.reaction_hue / 256))
         self.events = self.events[-25:]
 
     def draw_led_shapes(self):
@@ -715,6 +875,11 @@ class App:
             return
         c = self.preview_canvas
         if not c.winfo_exists():
+            return
+        if self.device_kind == NINE:
+            self.render_items = {}
+            draw_ninekey_shapes(c, self.render_items)
+            self.update_led_colors()
             return
         c.delete("all")
         w, h = max(c.winfo_width(), 450), max(c.winfo_height(), 355)
@@ -757,13 +922,29 @@ class App:
             return
         now = time.monotonic() - self.started
         self.events = [event for event in self.events if now - event.at < 2.1]
-        colors = render(self.project, self.layer, now, self.events)
+        if self.device_kind == NINE:
+            colors = render_ninekey(self.nine.current_rgb_groups(), self.nine.active_layer(), now, self.events)
+        else:
+            colors = render(self.project, self.layer, now, self.events)
         for i, item in self.render_items.items():
-            self.preview_canvas.itemconfigure(item, fill=hexrgb(colors[i]))
+            if i < len(colors):
+                self.preview_canvas.itemconfigure(item, fill=hexrgb(colors[i]))
         return colors
 
     def upload_lighting(self, *, all_layers=False):
         if self.usb_busy:
+            return
+        if self.device_kind == NINE:
+            from ninekey import RGB_LAYER_NAMES
+            slot = self.nine.rgb_slot()
+            description = (
+                "Alle 9 RGB-Slots des 9-Key werden aktualisiert "
+                "(je Zone: Farbe A, Helligkeit, Tempo und QMK-Effekt)."
+                if all_layers
+                else f"RGB-Slot „{RGB_LAYER_NAMES[slot]}“ wird aufs 9-Key gespeichert."
+            )
+            if messagebox.askyesno("LEDs aufs 9-Key speichern", description, parent=self.root):
+                self.nine.save_leds_to_pad(all_slots=all_layers)
             return
         try:
             prepare_lighting(self.project)
@@ -779,6 +960,14 @@ class App:
 
     def upload_keys(self):
         if self.usb_busy:
+            return
+        if self.device_kind == NINE:
+            if messagebox.askyesno(
+                "Belegung auf 9-Key speichern",
+                "Tasten, Encoder und zugewiesene Snippets/Makros auf das 9-Key übertragen?",
+                parent=self.root,
+            ):
+                self.nine.save_keys_to_pad()
             return
         if messagebox.askyesno(
             "Belegung auf Pad speichern",
@@ -833,6 +1022,26 @@ class App:
             self.live_status.set(f"Tastenfeedback aktiv · Pad-Layer {inputs.layer}")
 
     def animate(self):
+        if self.auto_probe is not None and self.auto_probe.done():
+            probe, self.auto_probe = self.auto_probe, None
+            try:
+                found = probe.result()
+            except (ImportError, OSError, RuntimeError, ValueError):
+                found = None
+            if found and getattr(self, "auto_device", False) and not self.usb_busy and self.firmware_future is None:
+                if isinstance(found, str) and found in (OMNI, NINE, SPACEMOUSE):
+                    self.switch_device(found)
+                elif found is True:
+                    self.switch_device(NINE if self.device_kind == OMNI else OMNI)
+        if self.device_kind == NINE:
+            self.nine.poll()
+            if self.view == "LEDs":
+                self.update_led_colors()
+            self.animation_tick = self.root.after(40, self.animate)
+            return
+        if self.device_kind == SPACEMOUSE:
+            self.animation_tick = self.root.after(40, self.animate)
+            return
         if self.firmware_future is not None and self.firmware_future.done():
             future,self.firmware_future=self.firmware_future,None
             try:
@@ -887,6 +1096,15 @@ class App:
         if self.view == "Belegung":
             self.update_key_highlights(now)
         if self.usb_future is None:
+            if (
+                getattr(self, "auto_device", False)
+                and self.usb.connection is None
+                and self.auto_probe is None
+                and not self.usb_busy
+                and time.monotonic() >= getattr(self, "next_auto_probe", 0.0)
+            ):
+                self.next_auto_probe = time.monotonic() + 1.5
+                self.auto_probe = self.usb_worker.submit(self._probe_other_device, self.device_kind)
             self.usb_future = self.usb_worker.submit(self.usb.poll, colors, preview_layer=self.layer,
                                                      reconnect=self.usb_refresh)
             self.usb_refresh = False
@@ -909,33 +1127,58 @@ class App:
         content.grid_rowconfigure(0, weight=1)
         left = self.card(content)
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
-        self.frame_header(left, "App-Belegungen",
-                          "Alle Tasten und Layer sind im App-Profil bearbeitbar. "
-                          "Layer verwalten findest du neben der Layerauswahl.")
+        is_nine = self.device_kind == NINE
+        if is_nine:
+            valid_inputs = NINEKEY_INPUTS
+            if self.selected_key not in valid_inputs:
+                self.selected_key = "K1"
+            self.selected_keys = {k for k in self.selected_keys if k in valid_inputs} or {self.selected_key}
+            self.selection_status.set(f"{len(self.selected_keys)} Eingaben ausgewählt · Bearbeitung: {self.selected_key}")
+            self.frame_header(left, "App-Belegungen · 9-Key",
+                              "Alle Tasten, Encoder und QMK-Makros sind im gemeinsamen Profil bearbeitbar.")
+        else:
+            self.frame_header(left, "App-Belegungen",
+                              "Alle Tasten und Layer sind im App-Profil bearbeitbar. "
+                              "Layer verwalten findest du neben der Layerauswahl.")
         tk.Label(left, textvariable=self.live_status, bg=PANEL, fg=ACCENT,
                  anchor="w").pack(fill="x")
         self.key_buttons = {}
         matrix = tk.Frame(left, bg=PANEL)
         matrix.pack(fill="x", pady=(8, 14))
-        for col in range(4):
-            matrix.grid_columnconfigure(col, weight=1, uniform="keys")
-        for row in range(3):
-            matrix.grid_rowconfigure(row, minsize=76)
-        for i, key in enumerate(LAYER_DATA["physical_keys"]):
-            name = f"K{i + 1}"
-            btn = tk.Button(matrix, text=self.key_caption(name), font=("Segoe UI", 9),
-                            width=10, height=4, bd=0, relief="flat", justify="center", wraplength=95,
-                            bg=ACCENT if self.selected_key == name else CARD,
-                            fg=BG if self.selected_key == name else TEXT,
-                            command=lambda target=name: self.select_key(target))
-            btn.grid(row=key["y"], column=key["x"],
-                     rowspan=key.get("h", 1), columnspan=key.get("w", 1),
-                     sticky="nsew", padx=4, pady=4)
-            self.key_buttons[name] = btn
+        if is_nine:
+            for col in range(3):
+                matrix.grid_columnconfigure(col, weight=1, uniform="keys")
+            for row in range(3):
+                matrix.grid_rowconfigure(row, minsize=86)
+            for i, name in enumerate(NINEKEY_KEY_NAMES):
+                btn = tk.Button(matrix, text=self.key_caption(name), font=("Segoe UI", 9),
+                                width=12, height=4, bd=0, relief="flat", justify="center", wraplength=110,
+                                bg=ACCENT if self.selected_key == name else CARD,
+                                fg=BG if self.selected_key == name else TEXT,
+                                command=lambda target=name: self.select_key(target))
+                btn.grid(row=i // 3, column=i % 3, sticky="nsew", padx=4, pady=4)
+                self.key_buttons[name] = btn
+        else:
+            for col in range(4):
+                matrix.grid_columnconfigure(col, weight=1, uniform="keys")
+            for row in range(3):
+                matrix.grid_rowconfigure(row, minsize=76)
+            for i, key in enumerate(LAYER_DATA["physical_keys"]):
+                name = f"K{i + 1}"
+                btn = tk.Button(matrix, text=self.key_caption(name), font=("Segoe UI", 9),
+                                width=10, height=4, bd=0, relief="flat", justify="center", wraplength=95,
+                                bg=ACCENT if self.selected_key == name else CARD,
+                                fg=BG if self.selected_key == name else TEXT,
+                                command=lambda target=name: self.select_key(target))
+                btn.grid(row=key["y"], column=key["x"],
+                         rowspan=key.get("h", 1), columnspan=key.get("w", 1),
+                         sticky="nsew", padx=4, pady=4)
+                self.key_buttons[name] = btn
         self.text(left, "Weitere Eingaben", size=13, bold=True).pack(anchor="w", pady=(7, 6))
         extra = tk.Frame(left, bg=PANEL)
         extra.pack(fill="x")
-        for index, name in enumerate((*ROTATION_ACTIONS, "Encoder kurz", *SLIDER_ACTIONS, "K0")):
+        extra_inputs = (*ROTATION_ACTIONS, "Encoder kurz") if is_nine else (*ROTATION_ACTIONS, "Encoder kurz", *SLIDER_ACTIONS, "K0")
+        for index, name in enumerate(extra_inputs):
             button = tk.Button(extra, text=self.key_caption(name), font=("Segoe UI", 9), wraplength=120,
                                bg=ACCENT if self.selected_key == name else CARD,
                                fg=BG if self.selected_key == name else TEXT,
@@ -947,8 +1190,9 @@ class App:
         right = self.card(content)
         right.grid(row=0, column=1, sticky="nsew")
         self.build_assignment_toolbar(right)
+        upload_label = "Belegung & Makros auf 9-Key speichern" if is_nine else "Belegung speichern & aktivieren"
         self.upload_button = ttk.Button(
-            right, text="Belegung speichern & aktivieren", command=self.upload_keys,
+            right, text=upload_label, command=self.upload_keys,
             state="disabled" if self.usb_busy else "normal")
         self.upload_button.pack(fill="x", pady=(0, 9))
         self.key_scroll = ScrollFrame(right)
@@ -967,6 +1211,8 @@ class App:
 
     def stop_direct_capture(self):
         self.disarm_direct_capture()
+        if getattr(self, "nine", None) is not None and hasattr(self.nine, "stop_direct_capture"):
+            self.nine.stop_direct_capture()
         if self.direct_capture_poll is not None:
             self.root.after_cancel(self.direct_capture_poll)
             self.direct_capture_poll=None
@@ -985,7 +1231,7 @@ class App:
     def arm_direct_capture(self):
         self.disarm_direct_capture()
         if self.view!="Belegung" or len(self.selected_keys)!=1:return
-        if locked_key(self.layer,self.selected_key,self.selected_gesture):return
+        if self.device_kind != NINE and locked_key(self.layer,self.selected_key,self.selected_gesture):return
         button=self.key_buttons.get(self.selected_key)
         if button is None:return
         button.focus_set()
@@ -1037,7 +1283,10 @@ class App:
         self.update_clear_undo_button()
 
     def available_clear_history(self):
-        self.clear_history=[item for item in self.clear_history if item['project'] is self.project]
+        self.clear_history = [
+            item for item in self.clear_history
+            if item['project'] is self.project and item.get('device', OMNI) == self.device_kind
+        ]
         return bool(self.clear_history)
 
     def update_clear_undo_button(self):
@@ -1089,6 +1338,27 @@ class App:
         return 'break'
 
     def clear_bindings(self,whole_layer,keys=None):
+        if self.device_kind == NINE:
+            layer_idx = self.nine.active_layer()
+            layer_name = NINEKEY_LAYER_NAMES[layer_idx]
+            if whole_layer and not messagebox.askyesno(
+                'Layer leeren',
+                f'Alle Tasten- und Encoderbelegungen im 9-Key-Layer „{layer_name}“ leeren?\n'
+                'Belegungen können über „Leeren rückgängig“ wiederhergestellt werden.',
+                parent=self.root,
+            ):
+                return
+            snap = self.nine.clear_bindings(whole_layer, self.selected_keys if keys is None else keys)
+            if snap:
+                self.available_clear_history()
+                self.clear_history.append({'project': self.project, 'device': NINE, 'snapshot': snap})
+                self.clear_history = self.clear_history[-20:]
+                self.update_clear_undo_button()
+            self.status.set(
+                (f'9-Key-Layer „{layer_name}“ geleert.' if whole_layer else 'Auswahl geleert.')
+                if snap else 'Die Belegungen sind bereits leer.'
+            )
+            return
         layer=self.project['layers'][self.layer]
         if whole_layer and not messagebox.askyesno('Layer leeren',
                 f'Alle Tasten-, Encoder- und Reglerbelegungen im Layer „{layer["name"]}“ leeren?\n'
@@ -1110,6 +1380,12 @@ class App:
     def undo_clear(self):
         if not self.available_clear_history():return
         item=self.clear_history[-1]
+        if item.get('device') == NINE:
+            self.clear_history.pop()
+            self.nine.restore_clear(item['snapshot'])
+            self.update_clear_undo_button()
+            self.status.set('Leeren rückgängig gemacht.')
+            return
         index=next((i for i,layer in enumerate(self.project['layers']) if layer['id']==item['layer']),None)
         if index is None:
             self.clear_history.pop();self.update_clear_undo_button()
@@ -1133,6 +1409,13 @@ class App:
         return 'break'
 
     def copy_selected(self):
+        if self.device_kind == NINE:
+            try:
+                self.assignment_clipboard = self.nine.copy_keys(self.selected_keys)
+                self.status.set(f'{len(self.assignment_clipboard)} Belegungen kopiert. Zieltasten wählen und Einfügen.')
+            except ValueError as error:
+                messagebox.showerror('Belegungen kopieren', str(error), parent=self.root)
+            return 'break'
         try:
             self.assignment_clipboard=copy_assignments(self.project,self.layer,self.selected_keys)
             self.status.set(f'{len(self.assignment_clipboard)} Belegungen kopiert. Ziel-Layer und Tasten auswählen, dann Einfügen.')
@@ -1140,6 +1423,13 @@ class App:
         return 'break'
 
     def paste_selected(self):
+        if self.device_kind == NINE:
+            try:
+                self.nine.paste_keys(self.selected_keys, self.assignment_clipboard)
+                self.status.set('Belegungen eingefügt.')
+            except ValueError as error:
+                messagebox.showerror('Belegungen einfügen', str(error), parent=self.root)
+            return 'break'
         try:
             count=paste_assignments(self.project,self.layer,self.selected_keys,self.assignment_clipboard)
             self.mark_changed();self.refresh_key_captions();self.update_key_panel()
@@ -1148,6 +1438,8 @@ class App:
         return 'break'
 
     def key_caption(self, key):
+        if self.device_kind == NINE:
+            return f"{key}\n{self.nine.display_label(key, short=True)}"
         mode, rows = key_display_state(self.project, self.layer, key)
         shown = [(g, label) for g, label in rows if label != NO_ACTION]
         if not shown:
@@ -1166,14 +1458,15 @@ class App:
             button.configure(text=self.key_caption(key))
 
     def select_key(self, key, *, add=False,extend=False):
+        inputs = NINEKEY_INPUTS if self.device_kind == NINE else INPUTS
         if extend:
-            a,b=sorted((INPUTS.index(self.selected_key),INPUTS.index(key)))
-            self.selected_keys.update(INPUTS[a:b+1])
+            a,b=sorted((inputs.index(self.selected_key),inputs.index(key)))
+            self.selected_keys.update(inputs[a:b+1])
         elif add:
             if key in self.selected_keys and len(self.selected_keys)>1:self.selected_keys.remove(key)
             else:self.selected_keys.add(key)
         else:self.selected_keys={key}
-        if key not in self.selected_keys:key=next(k for k in INPUTS if k in self.selected_keys)
+        if key not in self.selected_keys:key=next(k for k in inputs if k in self.selected_keys)
         self.selection_status.set(f'{len(self.selected_keys)} Eingaben ausgewählt · Bearbeitung: {key}')
         self.selected_key = key
         self.selected_gesture = GESTURES[0]
@@ -1186,6 +1479,51 @@ class App:
             child.destroy()
         key = self.selected_key
         self.frame_header(body, key)
+        if self.device_kind == NINE:
+            self.text(
+                body,
+                "Taste anklicken, dann PC-Taste oder Kombination drücken. "
+                "Kopieren/Einfügen der Belegungen über die Toolbar.",
+                color=MUTED, size=9, wrap=315,
+            ).pack(anchor="w", pady=(0, 8))
+            layer_dict = self.nine.current_layer_dict()
+            current_val = self.nine.get_input_value(layer_dict, key)
+            self.text(body, "Belegung - Direkt", color=ACCENT, bold=True).pack(anchor="w", pady=(3, 5))
+            overview = tk.Frame(body, bg=PANEL)
+            overview.pack(fill="x", pady=(0, 9))
+            overview.grid_columnconfigure(1, weight=1)
+            tk.Label(overview, text="1×", bg=PANEL, fg=MUTED, anchor="w").grid(row=0, column=0, sticky="w", padx=(0, 7))
+            tk.Label(overview, text=self.nine.display_label(key, short=False), bg=PANEL, fg=TEXT,
+                     anchor="w", justify="left", wraplength=240).grid(row=0, column=1, sticky="w", pady=2)
+            self.text(body, "9-Key Hardware nutzt direkte QMK-Tastencodes oder Firmware Tap Dance.",
+                      color=MUTED, size=9, wrap=315).pack(anchor="w", pady=(0, 8))
+            categories, self.action_options, category, selected = self.nine.categories_and_actions(current_val)
+            self.text(body, "Aktion", color=MUTED, size=10).pack(anchor="w")
+            action_category = ttk.Combobox(body, values=tuple(categories), state="readonly")
+            action_category.set(category)
+            action_category.pack(fill="x", pady=(3, 4))
+            self.key_action = tk.StringVar(value=selected)
+            picker = ttk.Combobox(body, textvariable=self.key_action, state="readonly")
+            def filter_nine_choices(_=None):
+                picker.configure(values=categories[action_category.get()])
+            filter_nine_choices()
+            action_category.bind("<<ComboboxSelected>>", filter_nine_choices)
+            picker.pack(fill="x")
+            picker.bind("<<ComboboxSelected>>", self.write_action)
+            entry = next(
+                (e for e in self.project.get("library", []) if current_val == LIBRARY_PREFIX + e["id"]),
+                None,
+            )
+            if entry:
+                label = 'Öffnen bearbeiten …' if entry.get('launcher') else 'Ablauf bearbeiten …' if entry.get('workflow') else 'Eintrag bearbeiten …'
+                ttk.Button(body, text=label, command=lambda: self.edit_assigned_entry(entry=entry)).pack(fill='x', pady=(10, 3))
+                ttk.Button(body, text='Eigene Kopie für diese Taste bearbeiten …', command=lambda: self.edit_assigned_entry(entry=entry, duplicate=True)).pack(fill='x', pady=3)
+            ttk.Button(body, text='Text-Snippet für diese Taste …', command=lambda: self.edit_assigned_entry(kind='text')).pack(fill='x', pady=(8, 3))
+            ttk.Button(body, text='Makro für diese Taste aufnehmen …', command=lambda: self.edit_assigned_entry(kind='macro')).pack(fill='x', pady=3)
+            ttk.Button(body, text='App / URL / Vorlage für diese Taste …', command=lambda: self.edit_assigned_entry(kind='launch')).pack(fill='x', pady=3)
+            ttk.Button(body, text='Erweitertes Makro für diese Taste …', command=lambda: self.edit_assigned_entry(kind='workflow')).pack(fill='x', pady=3)
+            self.key_scroll.bind_contents()
+            return
         self.text(body,"Taste anklicken, dann PC-Taste oder Kombination druecken. "
                        "Bei Tap Dance zuerst die Geste waehlen. Kopieren/Einfuegen der Belegungen ueber die Toolbar.",
                   color=MUTED,size=9,wrap=315).pack(anchor="w",pady=(0,8))
@@ -1286,6 +1624,8 @@ class App:
             label='Öffnen bearbeiten …' if entry.get('launcher') else 'Ablauf bearbeiten …' if entry.get('workflow') else 'Eintrag bearbeiten …'
             ttk.Button(body,text=label,command=lambda:self.edit_assigned_entry(entry=entry)).pack(fill='x',pady=(10,3))
             ttk.Button(body,text='Eigene Kopie für diese Taste bearbeiten …',command=lambda:self.edit_assigned_entry(entry=entry,duplicate=True)).pack(fill='x',pady=3)
+        ttk.Button(body,text='Text-Snippet für diese Taste …',command=lambda:self.edit_assigned_entry(kind='text')).pack(fill='x',pady=(8,3))
+        ttk.Button(body,text='Makro für diese Taste aufnehmen …',command=lambda:self.edit_assigned_entry(kind='macro')).pack(fill='x',pady=3)
         ttk.Button(body,text='App / URL / Vorlage für diese Taste …',command=lambda:self.edit_assigned_entry(kind='launch')).pack(fill='x',pady=3)
         ttk.Button(body,text='Erweitertes Makro für diese Taste …',command=lambda:self.edit_assigned_entry(kind='workflow')).pack(fill='x',pady=3)
         self.key_scroll.bind_contents()
@@ -1293,6 +1633,22 @@ class App:
     def edit_assigned_entry(self,entry=None,kind=None,duplicate=False):
         if duplicate:
             entry=copy.deepcopy(entry);entry['id']=uuid4().hex;entry['name']+=' (Kopie)'
+        if self.device_kind == NINE:
+            ctx = (self.project, NINE, self.nine.active_layer(), self.selected_key)
+            def store_nine(value):
+                if self.project is not ctx[0]:
+                    return False
+                if self.store_library_entry(value) is False:
+                    return False
+                self.device_kind = NINE
+                self.nine.set_active_layer(ctx[2])
+                self.selected_key = ctx[3]
+                self.selected_keys = {ctx[3]}
+                self.refresh_layer_choices()
+                self.show('Belegung')
+                return self.nine.apply_assignment({ctx[3]}, LIBRARY_PREFIX + value['id'])
+            self.open_entry_editor(kind or entry['kind'], store_nine, entry)
+            return
         context=(self.project,self.project['layers'][self.layer]['id'],self.selected_key,self.selected_gesture)
         def store(value):
             if self.project is not context[0]:return False
@@ -1337,6 +1693,10 @@ class App:
         self.apply_assignment_action(self.action_options[self.key_action.get()])
 
     def apply_assignment_action(self, action):
+        if self.device_kind == NINE:
+            targets = {k for k in self.selected_keys if k in NINEKEY_INPUTS} or {self.selected_key}
+            self.nine.apply_assignment(targets, action)
+            return
         key = self.selected_key
         if locked_key(self.layer, key, self.selected_gesture):
             return
@@ -1371,31 +1731,45 @@ class App:
         launch_tools=tk.Frame(panel,bg=PANEL);launch_tools.pack(fill='x',pady=(0,8))
         ttk.Button(launch_tools,text='App, URL oder GIMP-Vorlage anlegen',command=lambda:self.edit_library_entry('launch')).pack(side='left')
         ttk.Button(launch_tools,text='Erweitertes Makro anlegen',command=lambda:self.edit_library_entry('workflow')).pack(side='left',padx=8)
-        storage = tk.Frame(panel, bg=PANEL)
-        storage.pack(fill="x", pady=(0, 10))
-        ttk.Button(storage, text="Auf SD sichern", command=self.sync_sd_library).pack(side="left", padx=(0, 6))
-        ttk.Button(storage, text="Vorhandene Einträge auf SD migrieren",
-                   command=self.migrate_sd_library).pack(side="left", padx=(0, 6))
-        self.library_cancel_button = ttk.Button(storage, text="SD-Transfer abbrechen", command=self.cancel_sd_job)
-        self.library_cancel_button.pack(side="left")
-        self.update_sd_cancel_button()
-        ttk.Label(panel, textvariable=self.sd_status, wraplength=700).pack(anchor="w", pady=(0, 8))
+        is_nine = self.device_kind == NINE
+        if is_nine:
+            self.text(
+                panel,
+                "Auf dem 9-Key werden zugewiesene Snippets/Makros beim Speichern der Belegung "
+                "als QMK Dynamic Macro (M0–M15, ~3,5 KB EEPROM) übertragen.",
+                color=MUTED, size=9, wrap=700,
+            ).pack(anchor="w", pady=(0, 8))
+        else:
+            storage = tk.Frame(panel, bg=PANEL)
+            storage.pack(fill="x", pady=(0, 10))
+            ttk.Button(storage, text="Auf SD sichern", command=self.sync_sd_library).pack(side="left", padx=(0, 6))
+            ttk.Button(storage, text="Vorhandene Einträge auf SD migrieren",
+                       command=self.migrate_sd_library).pack(side="left", padx=(0, 6))
+            self.library_cancel_button = ttk.Button(storage, text="SD-Transfer abbrechen", command=self.cancel_sd_job)
+            self.library_cancel_button.pack(side="left")
+            self.update_sd_cancel_button()
+            ttk.Label(panel, textvariable=self.sd_status, wraplength=700).pack(anchor="w", pady=(0, 8))
         rows = tk.Frame(panel, bg=PANEL)
         rows.pack(fill="both", expand=True)
         self.library_list = ttk.Treeview(rows, columns=("kind", "storage"), selectmode="browse")
         self.library_list.heading("#0", text="Name")
         self.library_list.heading("kind", text="Typ")
-        self.library_list.heading("storage", text="Speicherziel")
-        self.library_list.column("storage", width=115, stretch=False)
+        self.library_list.heading("storage", text="QMK Slot" if is_nine else "Speicherziel")
+        self.library_list.column("storage", width=135 if is_nine else 115, stretch=False)
         self.library_list.column("kind", width=160, stretch=False)
         scrollbar = ttk.Scrollbar(rows, command=self.library_list.yview)
         self.library_list.configure(yscrollcommand=scrollbar.set)
         self.library_list.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
         for entry in self.project.get("library", []):
+            if is_nine:
+                slot = self.nine.slot_for_entry(entry["id"])
+                target_label = f"Slot M{slot}" if slot is not None else "Bei Zuweisung"
+            else:
+                target_label = "SD-Karte" if entry.get("storage") == "sd" else "Intern"
             self.library_list.insert("", "end", iid=entry["id"], text=entry["name"],
                                      values=("Erweitertes Makro" if entry.get('workflow') else "Öffnen-Aktion" if entry.get('launcher') else "Text-Snippet" if entry["kind"] == "text" else "Makro",
-                                             "SD-Karte" if entry.get("storage") == "sd" else "Intern"))
+                                             target_label))
         if self.selected_entry and self.library_list.exists(self.selected_entry):
             self.library_list.selection_set(self.selected_entry)
         self.library_list.bind("<Double-Button-1>", lambda _: self.edit_library_entry())
@@ -1512,17 +1886,64 @@ class App:
             return
         token = LIBRARY_PREFIX + entry["id"]
         if any(token in slots.values() for layer in self.project["layers"]
-               for slots in layer["actions"].values()):
+               for slots in layer["actions"].values()) or any(
+                   token in layer.get("actions", {}).values()
+                   for layer in self.project.get("ninekey", {}).get("layers", [])
+               ):
             messagebox.showinfo("Snippetbibliothek", "Entferne zuerst die zugehörigen Belegungen.",
                                 parent=self.root)
             return
         if messagebox.askyesno("Snippetbibliothek", f"„{entry['name']}“ löschen?", parent=self.root):
             self.project["library"].remove(entry)
+            self.nine.prune_deleted_entry(entry["id"])
             self.selected_entry = None
             self.mark_changed()
             self.build_page()
 
     def build_display_page(self):
+        if self.device_kind == NINE:
+            area = tk.Frame(self.content, bg=BG)
+            area.pack(fill="both", expand=True)
+            area.grid_columnconfigure(0, weight=1)
+            area.grid_columnconfigure(1, weight=2)
+            area.grid_rowconfigure(0, weight=1)
+            left = self.card(area)
+            left.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+            self.frame_header(left, "9-Key OLED 128×32", "Standard-Startseite nach dem Booten wählen.")
+            current_view = self.nine.oled_view()
+            descriptions = {
+                "Keys": "Zeigt die aktuellen 9 Tastenbelegungen und Layer-Kürzel.",
+                "Tap Dance": "Zeigt die Tap-Dance-Belegungen und Mehrfachtipp-Ziele.",
+                "RGB Help": "Zeigt die Kurzhilfe für RGB-Zonen, Farben und Effekte.",
+                "System Help": "Zeigt Encoder-, Reset- und Systemfunktionen.",
+            }
+            def choose_oled(index: int):
+                self.nine.ensure_state()["oled_view"] = index
+                self.mark_changed()
+                self.build_page()
+            for idx, page_name in enumerate(NINEKEY_OLED_PAGES):
+                tk.Button(
+                    left, text=page_name, bd=0, anchor="w", padx=13, pady=13,
+                    bg=ACCENT if current_view == idx else CARD,
+                    fg=BG if current_view == idx else TEXT,
+                    command=lambda i=idx: choose_oled(i),
+                ).pack(fill="x", pady=4)
+            right = self.card(area)
+            right.grid(row=0, column=1, sticky="nsew")
+            selected_name = NINEKEY_OLED_PAGES[current_view]
+            self.frame_header(right, f"OLED-Startseite: {selected_name}",
+                              "Wird über VIA Custom Channel 1 im 9-Key EEPROM gespeichert.")
+            self.text(right, descriptions.get(selected_name, ""), color=MUTED, wrap=490).pack(anchor="w", pady=(8, 16))
+            self.upload_button = ttk.Button(
+                right,
+                text="Als Standard-Startseite auf 9-Key speichern",
+                command=lambda: self.nine.save_oled_to_pad(self.nine.oled_view()),
+                state="disabled" if self.usb_busy else "normal",
+            )
+            self.upload_button.pack(anchor="w")
+            tk.Label(right, textvariable=self.live_status, bg=PANEL, fg=ACCENT,
+                     anchor="w").pack(fill="x", pady=(16, 0))
+            return
         self.screen = getattr(self, "screen", SCREENS[0])
         area = tk.Frame(self.content, bg=BG)
         area.pack(fill="both", expand=True)

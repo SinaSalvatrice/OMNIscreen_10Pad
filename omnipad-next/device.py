@@ -2,7 +2,26 @@
 from dataclasses import dataclass
 import time
 
-from protocol import LiveInputs, ProtocolError, SERPENTINE_MAP, UnsupportedFirmware, Usb
+from hid_backend import load_hidapi
+from protocol import LiveInputs, ProtocolError, SERPENTINE_MAP, UnsupportedFirmware, Usb, VIDS
+
+
+def is_omnipad_connected(hid=None) -> bool:
+    """Return True iff exactly one OmniPad Raw HID interface is connected."""
+    try:
+        if hid is None:
+            hid = load_hidapi()
+        matches = {
+            e.get("path")
+            for e in hid.enumerate()
+            if (e.get("vendor_id"), e.get("product_id")) in VIDS
+            and e.get("usage_page") == 0xFF60
+            and e.get("usage") == 0x61
+            and e.get("path")
+        }
+        return len(matches) == 1
+    except (ImportError, OSError, RuntimeError, ValueError):
+        return False
 
 
 @dataclass
