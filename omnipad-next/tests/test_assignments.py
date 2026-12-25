@@ -85,6 +85,28 @@ class AssignmentsTests(unittest.TestCase):
         self.assertEqual(saved[MACRO_POOL:MACRO_POOL + len(macro)], macro)
         self.assertEqual(saved, profile_with_assignments(project, saved))
 
+    def test_tap_dance_term_can_be_adjusted_and_applied_to_layer(self):
+        from app import App
+        import tempfile, tkinter as tk
+        from unittest.mock import patch
+        root = tk.Tk()
+        root.geometry("1000x680+4000+4000")
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("app.PROJECT_FILE", Path(tmp) / "empty.json"):
+                app = App(root)
+        root.after_cancel(app.animation_tick)
+        app.show("Belegung")
+        app.selected_key = "K1"
+        app.change_key_mode("Tap Dance")
+        self.assertEqual(app.edit_target()["key_terms"]["K1"], 350)
+        app.key_term.set("420")
+        app.apply_key_term_to_layer()
+        self.assertEqual(app.edit_target()["key_terms"]["K2"], 420)
+        saved = profile_with_assignments(validate(app.project), bytes(factory_profile()))
+        self.assertEqual(KEY.unpack_from(saved, K1)[1], 420)
+        app.dirty = False
+        app.close()
+
     def test_capture_keeps_shortcuts_and_releases_held_key_at_stop(self):
         ticks = iter([1., 1.05, 1.08])
         recording = MacroCapture(clock=lambda: next(ticks))

@@ -449,7 +449,8 @@ class SpaceMouseClient:
 class _OmniSpaceReadAdapter(SpaceMouseClient):
     """Translate OmniSpace v1 into the existing SpaceMouse view's data model."""
 
-    # GP15 goes to the existing joystick-head target, GP14/13 to two side buttons.
+    # GP15 goes to the existing joystick-head target, GP10/11 to two side buttons.
+    is_omnispace = True
     _ui_slots = (4, 0, 1)
     _axes = struct.Struct("<HHHHHBBB")
     _encoder_samples = {}
@@ -534,6 +535,41 @@ class _OmniSpaceReadAdapter(SpaceMouseClient):
                                   [self.get_axis(i) for i in range(AXIS_COUNT)],
                                   [keys.copy() for _ in range(LAYERS)],
                                   [encoders.copy() for _ in range(LAYERS)])
+
+    def set_state(self, state):
+        return
+
+    def set_axis(self, axis, cfg):
+        r = self._request(3, bytes((axis,)))
+        if r[0] != axis:
+            raise SpaceMouseError("OmniSpace: Achsennummer stimmt nicht überein.")
+        _, _, _, _, _, _, bank0, bank1 = self._axes.unpack_from(r, 1)
+        center = max(1, min(1022, int(cfg.center_raw)))
+        low = max(0, min(center - 1, int(cfg.min_raw)))
+        high = max(center + 1, min(1023, int(cfg.max_raw)))
+        min_span = min(center - low, high - center)
+        max_span = max(center - low, high - center)
+        deadzone = max(0, min(min_span - 1, round(int(cfg.deadzone_pct) * max_span / 100)))
+        gain = max(25, min(300, int(cfg.sensitivity_pct)))
+        invert = 1 if cfg.invert else 0
+        if cfg.mode == 6:
+            bank0 = 255
+        elif bank0 == 255:
+            bank0 = axis
+        self._request(4, bytes((axis,)) + self._axes.pack(low, center, high, deadzone, gain, invert, bank0, bank1))
+
+    def calibrate_center(self, axis_mask=0x07):
+        self._request(9)
+        return tuple(self.get_axis(i).center_raw for i in range(AXIS_COUNT))
+
+    def save_eeprom(self):
+        self._request(7)
+
+    def reset_defaults(self, *, save=True):
+        self._request(10)
+        if save:
+            time.sleep(0.75)
+            self._request(7)
 
     def _sm_cmd(self, cmd, body=b""):
         raise SpaceMouseError("OmniSpace: Hier ist nur das Auslesen aktiviert.")

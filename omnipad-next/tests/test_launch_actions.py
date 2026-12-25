@@ -41,6 +41,25 @@ class LauncherTests(unittest.TestCase):
     def test_app_arguments_preserve_user_quotes(self):
         cfg=config('app',r'C:\Program Files\Tool\tool.exe',arguments='--file "C:\work\image.xcf"')
         self.assertEqual(launcher_command(cfg),'"'+cfg['target']+'" '+cfg['arguments'])
+    def test_python_and_cmd_scripts_and_commands_are_supported(self):
+        self.assertEqual(launcher_command(config('app',r'C:\Scripts\my tool.py',arguments='--fast')),
+                         'python "C:\\Scripts\\my tool.py" --fast')
+        self.assertEqual(launcher_command(config('app',r'C:\Scripts\bg.pyw')),
+                         'pythonw "C:\\Scripts\\bg.pyw"')
+        self.assertEqual(launcher_command(config('app',r'C:\GitHub\OMNIscreen_10Pad\OmniPad_Next.cmd')),
+                         '"C:\\GitHub\\OMNIscreen_10Pad\\OmniPad_Next.cmd"')
+        self.assertEqual(launcher_command(config('app',r'C:\Scripts\build.bat',arguments='/q')),
+                         '"C:\\Scripts\\build.bat" /q')
+        self.assertEqual(launcher_command(config('app','cmd /k ipconfig')),'cmd /k ipconfig')
+        self.assertEqual(launcher_command(config('app','python -m http.server',arguments='8000')),
+                         'python -m http.server 8000')
+        self.assertEqual(launcher_command(config('app','cmd /c "echo hallo"')),'cmd /c "echo hallo"')
+        self.assertEqual(launcher_command(config('app',r'C:\Seiten\meine seite.html')),
+                         '"C:\\Seiten\\meine seite.html"')
+        self.assertEqual(launcher_command(config('app',r'C:\Seiten\index.htm')),
+                         '"C:\\Seiten\\index.htm"')
+        self.assertEqual(launcher_command(config('app','schtasks /run /tn "DellFnLockToggle"')),
+                         'schtasks /run /tn "DellFnLockToggle"')
     def test_steps_open_run_wait_select_command_type_and_enter(self):
         cfg=config();steps=launcher_steps(cfg)
         expected=[[1,0x0815],[4,800],[1,0x0104],[4,80]]

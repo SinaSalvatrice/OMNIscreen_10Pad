@@ -1572,6 +1572,20 @@ class App:
             mode_picker.pack(fill="x", pady=(3, 10))
             mode_picker.bind("<<ComboboxSelected>>", lambda _: self.change_key_mode(mode_picker.get()))
             gestures = GESTURES[:(1, 5, 4)[KEY_MODES.index(mode)]]
+            if mode == "Tap Dance":
+                self.text(body, "Halte-/Tippzeit (ms)", color=MUTED, size=10).pack(anchor="w")
+                current_term = target.get("key_terms", {}).get(key, 180)
+                self.key_term = tk.StringVar(value=str(current_term))
+                term_row = tk.Frame(body, bg=PANEL)
+                term_row.pack(fill="x", pady=(3, 4))
+                term_spin = ttk.Spinbox(term_row, from_=80, to=2000, increment=20, textvariable=self.key_term,
+                                        width=7, command=self.write_key_term)
+                term_spin.pack(side="left")
+                term_spin.bind("<Return>", lambda _: self.write_key_term())
+                term_spin.bind("<FocusOut>", lambda _: self.write_key_term())
+                ttk.Button(term_row, text="Auf Layer anwenden", command=self.apply_key_term_to_layer).pack(side="left", padx=(8, 0))
+                self.text(body, "Ab dieser Dauer gilt ein Druck als Halten (Standard bisher: 180 ms, empfohlen: 300–450 ms).",
+                          color=MUTED, size=9, wrap=315).pack(anchor="w", pady=(0, 8))
         if self.selected_gesture not in gestures:
             self.selected_gesture = GESTURES[0]
         if locked_key(self.layer, key, self.selected_gesture):
@@ -1679,10 +1693,36 @@ class App:
                 if label != NO_ACTION:
                     slots[gesture] = DEFAULT_ACTION
         target.setdefault("key_modes", {})[self.selected_key] = mode
+        if mode == "Tap Dance" and self.selected_key not in target.get("key_terms", {}):
+            target.setdefault("key_terms", {})[self.selected_key] = 350
         self.selected_gesture = GESTURES[0]
         self.mark_changed()
         self.refresh_key_captions()
         self.update_key_panel()
+
+    def write_key_term(self):
+        if not hasattr(self, "key_term") or self.selected_key not in BUTTON_NAMES:
+            return None
+        try:
+            value = int(self.key_term.get().strip())
+        except ValueError:
+            return None
+        value = max(80, min(2000, value))
+        self.key_term.set(str(value))
+        target = self.edit_target()
+        if target.get("key_terms", {}).get(self.selected_key) != value:
+            target.setdefault("key_terms", {})[self.selected_key] = value
+            self.mark_changed()
+        return value
+
+    def apply_key_term_to_layer(self):
+        value = self.write_key_term()
+        if value is None:
+            return
+        terms = self.edit_target().setdefault("key_terms", {})
+        for name in BUTTON_NAMES:
+            terms[name] = value
+        self.mark_changed()
 
     def select_gesture(self, gesture):
         self.selected_gesture = gesture

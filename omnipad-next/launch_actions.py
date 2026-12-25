@@ -6,14 +6,37 @@ from urllib.parse import urlsplit
 MODES={'url':'Webseite öffnen','app':'Programm starten','gimp':'GIMP-Vorlage öffnen'}
 BROWSERS={'Standardbrowser':'','Google Chrome':'chrome.exe','Microsoft Edge':'msedge.exe','Mozilla Firefox':'firefox.exe','Eigener Browser':None}
 
-def clean(value,label,required=True):
+COMMAND_RUNNERS=frozenset({'cmd','cmd.exe','python','python.exe','pythonw','pythonw.exe',
+                             'py','py.exe','powershell','powershell.exe','pwsh','pwsh.exe',
+                             'schtasks','schtasks.exe'})
+
+def clean(value,label,required=True,allow_quotes=False):
     if not isinstance(value,str) or (required and not value.strip()):
         raise ValueError(f'Bitte {label} eingeben.')
-    if any(ord(c)<32 for c in value) or '"' in value:
+    if any(ord(c)<32 for c in value) or (not allow_quotes and '"' in value):
         raise ValueError(f'{label} enthält ein unzulässiges Anführungs- oder Steuerzeichen.')
     return value.strip()
 
 def quote(value):return '"'+value+'"'
+
+def _is_command_line(target):
+    parts=target.split(None,1)
+    if len(parts)>1 and parts[0].lower() in COMMAND_RUNNERS:
+        return True
+    return '"' in target
+
+def _app_command(target,arguments):
+    if _is_command_line(target):
+        head=target
+    else:
+        lower=target.lower()
+        if lower.endswith('.py'):
+            head='python '+quote(target)
+        elif lower.endswith('.pyw'):
+            head='pythonw '+quote(target)
+        else:
+            head=quote(target)
+    return head+(' '+arguments.strip() if arguments.strip() else '')
 
 def launcher_command(config):
     if not isinstance(config,dict) or config.get('version')!=1 or config.get('mode') not in MODES:
@@ -21,14 +44,15 @@ def launcher_command(config):
     delay=config.get('wait_ms',800)
     if type(delay) is not int or not 200<=delay<=5000:
         raise ValueError('Die Wartezeit muss zwischen 200 und 5000 ms liegen.')
-    target=clean(config.get('target'),'das Ziel')
-    if config['mode']=='url':
+    mode=config['mode']
+    target=clean(config.get('target'),'das Ziel',allow_quotes=(mode=='app'))
+    if mode=='url':
         url=urlsplit(target)
         if url.scheme not in ('http','https') or not url.hostname or any(c.isspace() for c in target):
             raise ValueError('Bitte eine vollständige http://- oder https://-Adresse ohne Leerzeichen eingeben.')
         program=clean(config.get('program',''),'den Browser',required=False)
         return (quote(program)+' ' if program else '')+quote(target)
-    if config['mode']=='gimp':
+    if mode=='gimp':
         program=clean(config.get('program'),'das GIMP-Programm')
         as_new=config.get('as_new',True)
         if type(as_new) is not bool:raise ValueError('Ungültige Vorlagenoption.')
@@ -36,7 +60,7 @@ def launcher_command(config):
     arguments=config.get('arguments','')
     if not isinstance(arguments,str) or any(ord(c)<32 for c in arguments):
         raise ValueError('Programmparameter dürfen keine Zeilenumbrüche oder Steuerzeichen enthalten.')
-    return quote(target)+(' '+arguments.strip() if arguments.strip() else '')
+    return _app_command(target,arguments)
 
 def launcher_steps(config):
     from key_actions import text_key_steps

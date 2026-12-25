@@ -258,14 +258,15 @@ class SpaceMouseView:
             c.set_state(self.snapshot.state)
             for idx, ax in enumerate(self.snapshot.axes):
                 c.set_axis(idx, ax)
-            for l_idx in range(LAYERS):
-                for b_idx in range(BUTTON_COUNT):
-                    want = self.snapshot.keys[l_idx][b_idx]
-                    c.write_key(l_idx, b_idx, want)
-                    if l_idx == self.layer and c.read_key(l_idx, b_idx) != want:
-                        raise SpaceMouseError(f"Taste {b_idx + 1} auf Layer {l_idx} nicht bestätigt.")
-                c.write_encoder(l_idx, False, self.snapshot.encoders[l_idx][0])
-                c.write_encoder(l_idx, True, self.snapshot.encoders[l_idx][1])
+            if not getattr(c, "is_omnispace", False):
+                for l_idx in range(LAYERS):
+                    for b_idx in range(BUTTON_COUNT):
+                        want = self.snapshot.keys[l_idx][b_idx]
+                        c.write_key(l_idx, b_idx, want)
+                        if l_idx == self.layer and c.read_key(l_idx, b_idx) != want:
+                            raise SpaceMouseError(f"Taste {b_idx + 1} auf Layer {l_idx} nicht bestätigt.")
+                    c.write_encoder(l_idx, False, self.snapshot.encoders[l_idx][0])
+                    c.write_encoder(l_idx, True, self.snapshot.encoders[l_idx][1])
             c.save_eeprom()
 
         if self._with_client(_work, "Alle Einstellungen & Belegungen dauerhaft auf RP2040 gespeichert & bestätigt.") is not None:
@@ -345,7 +346,10 @@ class SpaceMouseView:
         else:
             self.cal_minmax_active = False
             for i in range(AXIS_COUNT):
-                if self.cal_min[i] < self.cal_max[i] - 20:
+                ctr = self.snapshot.axes[i].center_raw
+                min_req = max(10, min(40, ctr // 3))
+                max_req = max(10, min(40, (1023 - ctr) // 3))
+                if self.cal_min[i] < ctr - min_req and self.cal_max[i] > ctr + max_req:
                     self.snapshot.axes[i].min_raw = self.cal_min[i]
                     self.snapshot.axes[i].max_raw = self.cal_max[i]
             if self.connected:

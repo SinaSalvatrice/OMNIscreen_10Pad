@@ -26,7 +26,7 @@ class LaunchEditor(tk.Toplevel):
         self.preview=tk.StringVar()
         body=app.card(self);body.pack(fill='both',expand=True);body.grid_columnconfigure(1,weight=1)
         ttk.Label(body,text='Vorbelegung').grid(row=0,column=0,sticky='w',pady=6)
-        self.preset=ttk.Combobox(body,values=('Eigene Aktion','Google Fotos in Chrome','Rechner','GIMP-Vorlage'),state='readonly')
+        self.preset=ttk.Combobox(body,values=('Eigene Aktion','Google Fotos in Chrome','Rechner','GIMP-Vorlage','Dell Fn-Lock umschalten'),state='readonly')
         self.preset.set('Eigene Aktion');self.preset.grid(row=0,column=1,sticky='ew',pady=6)
         self.preset.bind('<<ComboboxSelected>>',lambda _:self.use_preset(self.preset.get()))
         self.field(body,1,'Name',self.name)
@@ -86,7 +86,7 @@ class LaunchEditor(tk.Toplevel):
             if mode=='gimp':self.program.set(self.programs.get(mode) or detected_gimp())
             elif mode=='url':self.program.set(self.programs.get(mode,BROWSERS.get(self.browser.get()) or ''))
             self.previous_mode=mode
-        self.target_label.configure(text={'url':'Webadresse','app':'Programm','gimp':'Vorlagendatei'}[mode])
+        self.target_label.configure(text={'url':'Webadresse','app':'Programm / Befehl','gimp':'Vorlagendatei'}[mode])
         for widget in (self.browser_label,self.browser_picker):
             widget.grid() if mode=='url' else widget.grid_remove()
         self.target_browse.grid_remove() if mode=='url' else self.target_browse.grid()
@@ -115,6 +115,9 @@ class LaunchEditor(tk.Toplevel):
         elif name=='GIMP-Vorlage':
             self.previous_mode='gimp'
             self.name.set(name);self.mode.set(MODES['gimp']);self.target.set('');self.program.set(detected_gimp());self.as_new.set(True)
+        elif name=='Dell Fn-Lock umschalten':
+            self.previous_mode='app'
+            self.name.set(name);self.mode.set(MODES['app']);self.target.set('schtasks /run /tn "DellFnLockToggle"');self.arguments.set('')
         self.refresh_mode()
 
     def update_preview(self):
@@ -123,8 +126,15 @@ class LaunchEditor(tk.Toplevel):
 
     def browse_target(self):
         gimp=self.mode.get()==MODES['gimp']
-        filename=filedialog.askopenfilename(parent=self,title='GIMP-Vorlagendatei' if gimp else 'Programm auswählen',
-                      filetypes=[('GIMP-Bilder','*.xcf'),('Alle Dateien','*.*')] if gimp else [('Programme','*.exe'),('Alle Dateien','*.*')])
+        filetypes=([('GIMP-Bilder','*.xcf'),('Alle Dateien','*.*')] if gimp else
+                   [('Programme, Skripte & HTML','*.exe;*.py;*.pyw;*.cmd;*.bat;*.html;*.htm'),
+                    ('Programme','*.exe'),
+                    ('Python-Skripte','*.py;*.pyw'),
+                    ('CMD- & Batch-Dateien','*.cmd;*.bat'),
+                    ('HTML-Dateien','*.html;*.htm'),
+                    ('Alle Dateien','*.*')])
+        filename=filedialog.askopenfilename(parent=self,title='GIMP-Vorlagendatei' if gimp else 'Programm, Skript oder HTML auswählen',
+                      filetypes=filetypes)
         if filename:self.target.set(filename)
 
     def browse_program(self):
