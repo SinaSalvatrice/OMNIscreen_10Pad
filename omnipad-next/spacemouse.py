@@ -452,7 +452,7 @@ class _OmniSpaceReadAdapter(SpaceMouseClient):
     # GP15 goes to the existing joystick-head target, GP10/11 to two side buttons.
     is_omnispace = True
     _ui_slots = (4, 0, 1)
-    _axes = struct.Struct("<HHHHHBBB")
+    _axes = struct.Struct("<HHHHHBBBB")
     _encoder_samples = {}
 
     def __init__(self, dev, path):
@@ -511,16 +511,41 @@ class _OmniSpaceReadAdapter(SpaceMouseClient):
         r = self._request(3, bytes((axis,)))
         if r[0] != axis:
             raise SpaceMouseError("OmniSpace: Achsennummer stimmt nicht überein.")
-        low, center, high, deadzone, gain, invert, bank0, _ = self._axes.unpack_from(r, 1)
+        low, center, high, deadzone, gain, invert, bank0, _, mode = self._axes.unpack_from(r, 1)
         return AxisConfig(low, center, high, round(100 * deadzone / max(center-low, high-center, 1)),
-                          gain, 0, bool(invert), 6 if bank0 == 255 else 0)
+                          gain, 0, bool(invert), 6 if bank0 == 255 else mode)
 
     def _keycode(self, index):
         r = self._request(5, bytes((index,)))
         if r[0] != index:
             raise SpaceMouseError("OmniSpace: Eingangsnummer stimmt nicht überein.")
-        # Only simple keyboard usages have a corresponding legacy keycode.
-        return r[2] if r[1] == 2 else 0
+        if r[1] == 1 and r[2] < 16:
+            return 0x7400 + r[2]
+        if r[1] == 2:
+            return r[2]
+        if r[1] == 3:
+            return 0x7E00
+        return 0
+
+    @staticmethod
+    def _encode_binding(keycode: int) -> tuple[int, int]:
+        code = int(keycode) & 0xFFFF
+        if code == 0:
+            return 0, 0
+        if 0x7400 <= code <= 0x740F:
+            return 1, code - 0x7400
+        if (0x04 <= code <= 0x73) or (0xE0 <= code <= 0xE7):
+            return 2, code
+        if code == 0x7E00:
+            return 3, 0
+        raise SpaceMouseError(
+            f"OmniSpace unterstützt Code 0x{code:04X} nicht direkt "
+            "(nur einfache Tasten, Joystick-Buttons oder Bank-Wechsel)."
+        )
+
+    def _write_binding(self, index: int, keycode: int) -> None:
+        b_type, b_val = self._encode_binding(keycode)
+        self._request(6, bytes((index, b_type, b_val)))
 
     def read_key(self, layer, col):
         return self._keycode(self._ui_slots.index(col)) if self._ui_slots.count(col) else 0
@@ -543,7 +568,7 @@ class _OmniSpaceReadAdapter(SpaceMouseClient):
         r = self._request(3, bytes((axis,)))
         if r[0] != axis:
             raise SpaceMouseError("OmniSpace: Achsennummer stimmt nicht überein.")
-        _, _, _, _, _, _, bank0, bank1 = self._axes.unpack_from(r, 1)
+        _, _, _, _, _, _, bank0, bank1, _ = self._axes.unpack_from(r, 1)
         center = max(1, min(1022, int(cfg.center_raw)))
         low = max(0, min(center - 1, int(cfg.min_raw)))
         high = max(center + 1, min(1023, int(cfg.max_raw)))
@@ -552,11 +577,12 @@ class _OmniSpaceReadAdapter(SpaceMouseClient):
         deadzone = max(0, min(min_span - 1, round(int(cfg.deadzone_pct) * max_span / 100)))
         gain = max(25, min(300, int(cfg.sensitivity_pct)))
         invert = 1 if cfg.invert else 0
-        if cfg.mode == 6:
+        mode = max(0, min(6, int(cfg.mode)))
+        if mode == 6:
             bank0 = 255
         elif bank0 == 255:
             bank0 = axis
-        self._request(4, bytes((axis,)) + self._axes.pack(low, center, high, deadzone, gain, invert, bank0, bank1))
+        self._request(4, bytes((axis,)) + self._axes.pack(low, center, high, deadzone, gain, invert, bank0, bank1, mode))
 
     def calibrate_center(self, axis_mask=0x07):
         self._request(9)
@@ -575,10 +601,15 @@ class _OmniSpaceReadAdapter(SpaceMouseClient):
         raise SpaceMouseError("OmniSpace: Hier ist nur das Auslesen aktiviert.")
 
     def write_key(self, layer, col, keycode):
-        raise SpaceMouseError("OmniSpace: Hier ist nur das Auslesen aktiviert.")
+        if col not in self._ui_slots:
+            raise SpaceMouseError(
+                "OmniSpace hat an dieser Position keinen physischen Taster "
+                "(unterstützt: Taste 1, Taste 2, Joy-Btn)."
+            )
+        self._write_binding(self._ui_slots.index(col), keycode)
 
     def write_encoder(self, layer, clockwise, keycode):
-        raise SpaceMouseError("OmniSpace: Hier ist nur das Auslesen aktiviert.")
+        self._write_binding(3 if clockwise else 4, keycode)
 
 
 def default_snapshot() -> SpaceMouseSnapshot:
